@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>식당·주점 메뉴판 + 원산지 표시판 자동 생성기</title>
+<meta name="description" content="메뉴만 입력하면 A4·A3·A5·TV·배달앱·인스타그램 메뉴판과 원산지 표시판(A4·A5)까지 자동으로 완성되는 식당·분식·주점 메뉴판 생성기 (오프라인 HTML 1파일)">
+<style id="app-css">
+/* ================= APP SHELL ================= */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Pretendard','Noto Sans KR','Noto Sans CJK KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',system-ui,sans-serif;background:#f1eee8;color:#2a211b;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+.topbar{height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 16px;background:#fff;border-bottom:1px solid #e6e0d5;position:sticky;top:0;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:34px;height:34px;border-radius:10px;background:#5c2f1a;color:#f2cf9a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;letter-spacing:-.02em;flex:none}
+.brand b{font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.brand small{display:block;font-size:10.5px;color:#8a7f72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw}
+.tier{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:5px;background:#efe7d9;color:#6b4226;vertical-align:2px}
+.tier.free{background:#e3f1e6;color:#1f6b3d}
+.top-actions{display:flex;gap:6px;align-items:center;flex:none}
+.workspace{display:flex;height:calc(100vh - 62px);min-height:0}
+.editor{width:420px;flex:none;overflow-y:auto;background:#fff;border-right:1px solid #e6e0d5;padding:6px 14px 48px}
+.preview{flex:1;min-width:0;display:flex;flex-direction:column;background:#efece6}
+.preview-bar{padding:10px 16px 0;background:#efece6}
+.fmt-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px}
+.ftab{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 11px 5px;border-radius:10px;border:1.5px solid #ddd6c9;background:#fff;color:#2a211b;white-space:nowrap;flex:none}
+.ftab b{font-size:12.5px;letter-spacing:-.01em}
+.ftab span{font-size:9.5px;color:#8a7f72}
+.ftab:hover{border-color:#b9a98f}
+.ftab.active{background:#2a211b;border-color:#2a211b;color:#fff}
+.ftab.active span{color:#cfc5b8}
+.ftab.origin{border-color:#cbb794}
+.ftab.origin.active{background:#5c2f1a;border-color:#5c2f1a}
+.ftab.locked{opacity:.75;border-style:dashed}
+.ftab .pro,.theme-btn .pro{font-size:8.5px;font-weight:800;letter-spacing:.04em;background:#c98a4b;color:#fff;border-radius:4px;padding:1px 4px;line-height:1.35}
+.ftab .pro{position:absolute;top:-7px;right:6px}
+.stage-wrap{flex:1;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:22px 16px 30px;background-color:#e9e5dd;background-image:radial-gradient(#d5cfc3 1px, transparent 1px);background-size:18px 18px;min-height:0}
+.stage{flex:none;position:relative}
+.stage-info{display:flex;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:8px 16px;font-size:11.5px;color:#6d6459;background:#fff;border-top:1px solid #e6e0d5}
+.stage-info b{color:#2a211b}
+.stage-info .warn{color:#b4392a;font-weight:700}
+.stage-info .ok{color:#6d6459}
+.sec{padding:13px 2px 14px;border-bottom:1px solid #efeae1}
+.sec:last-child{border-bottom:0}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+.sec h3{margin:0;font-size:13.5px;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#2a211b;color:#fff;font-size:10px;font-weight:800;flex:none}
+.hint{font-size:10.5px;color:#8a7f72;font-weight:500}
+.note{font-size:11px;color:#8a7f72;margin:0 0 8px;line-height:1.55}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 8px}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#6d6459;font-weight:600}
+.fld.wide{grid-column:1/-1}
+input[type=text],select{font:inherit;font-size:12.5px;font-weight:500;padding:6px 8px;border:1px solid #ddd5c8;border-radius:8px;background:#fff;color:#2a211b;width:100%;min-width:0;outline:none}
+input[type=text]:focus,select:focus{border-color:#c98a4b;box-shadow:0 0 0 3px rgba(201,138,75,.16)}
+input::placeholder{color:#b3a999}
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.theme-btn{position:relative;display:flex;align-items:center;gap:8px;border:1.5px solid #e4ddd2;border-radius:10px;padding:6px 8px;background:#fff;text-align:left;font-size:11.5px;font-weight:600;color:#2a211b}
+.theme-btn:hover{border-color:#b9a98f}
+.theme-btn.active{border-color:#6b4226;background:#fbf7f2;box-shadow:0 0 0 2px rgba(107,66,38,.14)}
+.theme-btn.locked{opacity:.72;border-style:dashed}
+.sw{display:flex;flex-direction:column;width:30px;height:30px;border-radius:6px;overflow:hidden;border:1px solid rgba(0,0,0,.12);flex:none}
+.sw i{flex:1;display:block}
+.theme-btn .pro{position:absolute;top:-6px;right:5px}
+.tname{flex:1;line-height:1.25}
+.preset-grid{display:flex;flex-direction:column;gap:6px}
+.preset-btn{display:flex;align-items:center;gap:10px;border:1.5px solid #e4ddd2;border-radius:10px;padding:8px 10px;background:#fff;text-align:left;font:inherit;color:#2a211b;width:100%}
+.preset-btn:hover{border-color:#b9a98f;background:#fcfaf6}
+.preset-btn .pw{width:34px;height:34px;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(0,0,0,.12);flex:none}
+.preset-btn .pw i{flex:1;display:block}
+.preset-btn b{display:block;font-size:12.5px;letter-spacing:-.01em}
+.preset-btn small{display:block;font-size:10.5px;color:#8a7f72;line-height:1.35;margin-top:1px}
+.csv-bar{font-size:11.5px;color:#8a7f72;margin-bottom:8px}
+.csv-bar .sep{margin:0 4px}
+.linkbtn{border:0;background:none;color:#8a5a2b;text-decoration:underline;font:inherit;font-size:11.5px;font-weight:600;padding:0}
+.qchips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.qchip{font:inherit;font-size:10.5px;font-weight:600;border:1px solid #ddd5c8;background:#fff;border-radius:99px;padding:3px 8px;color:#5c5247;white-space:nowrap}
+.qchip:hover{border-color:#b9a98f;color:#2a211b}
+.cat-block{border:1px solid #e7e1d6;border-radius:12px;padding:8px;margin-bottom:10px;background:#fcfbf8}
+.cat-head{display:flex;gap:4px;align-items:center;margin-bottom:4px}
+.cat-name{flex:1.35;font-weight:700}
+.cat-sub{flex:.85}
+.cat-btns{display:flex;gap:2px;flex:none}
+.icon-btn{font-size:10px;padding:0 5px;border:1px solid #ddd5c8;background:#fff;border-radius:6px;color:#6d6459;height:28px;line-height:1}
+.icon-btn:hover:not(:disabled){border-color:#b9a98f;color:#2a211b}
+.icon-btn:disabled{opacity:.32;cursor:default}
+.icon-btn.danger{color:#b4392a}
+.item-edit{border-top:1px dashed #e4ddd2;padding:7px 1px 8px;display:flex;flex-direction:column;gap:5px}
+.ie-top{display:flex;gap:4px;align-items:center}
+.ie-idx{flex:none;width:18px;height:18px;border-radius:50%;background:#efe9df;color:#6d6459;font-size:9.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.ie-name{flex:1.45;font-weight:700}
+.ie-price{flex:.7}
+.ie-row{display:flex;gap:4px;align-items:center}
+.ie-row input,.ie-row select{flex:1}
+.ie-row .ie-alg{flex:0 0 96px}
+.ie-row select{flex:1;padding:6px 4px;font-size:11px}
+.ie-foot{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.ie-thumb{width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid #ddd5c8;margin-left:2px}
+.empty-msg{font-size:11px;color:#9a9084;padding:6px 2px}
+.add-item{width:100%;margin-top:2px}
+.orow{display:grid;grid-template-columns:1fr auto;gap:4px 4px;align-items:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed #eee6da}
+.orow input[data-ofield="menu"]{grid-column:1;font-weight:700}
+.orow input[data-ofield="origin"]{grid-column:1}
+.orow .btn{grid-column:2;grid-row:1 / span 2;align-self:center}
+.qc{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chk{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#5c5247;border:1px solid #ddd5c8;border-radius:6px;padding:3px 6px;background:#fff;cursor:pointer;white-space:nowrap}
+.chk input{margin:0;width:12px;height:12px;accent-color:#6b4226}
+.chk:has(input:checked){border-color:#6b4226;background:#fbf7f2;color:#6b4226}
+.ref{margin-top:8px;font-size:11px;color:#6d6459;background:#faf7f2;border:1px solid #ece4d6;border-radius:9px;padding:6px 9px;line-height:1.55}
+.ref summary{font-weight:700;color:#6b4226;cursor:pointer}
+.ref b{color:#5c2f1a}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.autosave{font-size:10.5px;color:#8a7f72}
+.upbanner{border:1.5px solid #ecd3ae;background:linear-gradient(135deg,#fff7ea,#fffdf8);border-radius:12px;padding:11px 12px;margin:10px 0 4px}
+.upb-title{font-size:12.5px;font-weight:800;color:#6b4226}
+.upb-sub{font-size:11px;color:#7a6c5c;line-height:1.55;margin:4px 0 8px}
+.btn{font:inherit;font-size:12px;padding:7px 11px;border-radius:9px;border:1px solid #d9d1c4;background:#fff;color:#2a211b;font-weight:700;white-space:nowrap;line-height:1.2}
+.btn:hover{border-color:#b9a98f}
+.btn.primary{background:#6b4226;border-color:#6b4226;color:#fff}
+.btn.primary:hover{background:#57351e}
+.btn.dark{background:#2a211b;border-color:#2a211b;color:#fff}
+.btn.dark:hover{background:#3b2f26}
+.btn.sm{padding:5px 9px;font-size:11px}
+.btn.tiny{padding:3px 6px;font-size:10px;border-radius:6px;font-weight:600}
+.btn.danger{color:#b4392a;border-color:#e8c3bd}
+.btn:disabled{opacity:.35;cursor:default}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);background:#2a211b;color:#fff;font-size:12.5px;font-weight:600;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:.22s;z-index:60;max-width:86vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:rgba(24,18,12,.5);display:flex;align-items:center;justify-content:center;padding:18px;z-index:70}
+.modal[hidden]{display:none}
+.modal-card{position:relative;width:100%;max-width:480px;max-height:88vh;overflow:auto;background:#fffaf3;border-radius:18px;padding:24px 24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.mclose{position:absolute;right:12px;top:10px;border:0;background:none;font-size:22px;color:#8a7f72;line-height:1;padding:4px 8px}
+.mkick{font-size:10.5px;letter-spacing:.22em;font-weight:800;color:#c98a4b}
+.modal-card h2{margin:6px 0 6px;font-size:19px;letter-spacing:-.02em}
+.modal-card p{margin:0 0 10px;font-size:12.5px;color:#5c5247;line-height:1.6}
+.mlist{margin:0 0 14px;padding:0 0 0 2px;list-style:none;font-size:12px;color:#3a2f26;line-height:1.65}
+.mlist li{padding:4px 0 4px 16px;position:relative;border-bottom:1px dashed #eadfce}
+.mlist li:last-child{border-bottom:0}
+.mlist li::before{content:'';position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:50%;background:#c98a4b}
+.mlist b{color:#6b4226}
+.mrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.mnote{font-size:12px;color:#8a7f72}
+.msmall{font-size:11px;color:#8a7f72;margin:4px 0 0}
+@media (max-width:1020px){
+  .workspace{flex-direction:column;height:auto}
+  .editor{width:100%;border-right:0;border-bottom:1px solid #e6e0d5;overflow:visible}
+  .preview{min-height:72vh}
+  .topbar{height:auto;padding:8px 12px;flex-wrap:wrap}
+  .top-actions{flex-wrap:wrap}
+}
+
+/* ================= PAGE (shared with PNG export) ================= */
+.page{
+  --u:1;
+  --sans:'Noto Sans KR','Noto Sans CJK KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Nanum Myeongjo','AppleMyungjo','Batang','바탕',serif;
+  --font:var(--sans); --display:var(--font);
+  --bg:#ffffff; --ink:#141414; --muted:#7b756d; --accent:#141414; --on-accent:#ffffff;
+  --line:#e6e2db; --soft:#f7f5f1;
+  --best:#b8791f; --new:#1e8a5c; --rep:#8a5a2b;
+  --spicy1:#e07a1f; --spicy2:#d34a23; --spicy3:#a51d16;
+  --local:#1e7a4d; --local-bg:#e9f3ec; --sold:#8b8178;
+  --head-align:center; --head-just:center; --rad:.55em;
+  position:relative;overflow:hidden;box-sizing:border-box;
+  background:var(--bg);color:var(--ink);
+  font-family:var(--font);line-height:1.4;
+  width:var(--pw);height:var(--ph);
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  text-align:left;letter-spacing:0;word-break:keep-all;
+}
+.page *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.stage .page{box-shadow:0 12px 34px rgba(30,20,10,.22), 0 2px 6px rgba(30,20,10,.12)}
+
+.fmt-a4p{--pw:793.5px;--ph:1122.4px;--base:16px;--pad:2.9em;--gap:.85em;--colgap:2.2em;--title:2.75em;--kick:.72em;--slogan:.96em;--meta:.68em;--cat:1.4em;--item:1.08em;--price:1.08em;--desc:.64em;--thumb:3.3em;}
+.fmt-a4l{--pw:1122.5px;--ph:793.5px;--base:15px;--pad:2.7em;--gap:.8em;--colgap:2.25em;--title:2.8em;--kick:.72em;--slogan:.96em;--meta:.68em;--cat:1.4em;--item:1.07em;--price:1.07em;--desc:.64em;--thumb:3.2em;}
+.fmt-a3{--pw:1122.5px;--ph:1587.3px;--base:21px;--pad:2.9em;--gap:.85em;--colgap:2.2em;--title:3em;--kick:.72em;--slogan:1em;--meta:.68em;--cat:1.45em;--item:1.07em;--price:1.07em;--desc:.64em;--thumb:3.3em;}
+.fmt-a5{--pw:559.2px;--ph:793.5px;--base:12.5px;--pad:2.6em;--gap:.78em;--colgap:1.8em;--title:2.55em;--kick:.68em;--slogan:.9em;--meta:.66em;--cat:1.36em;--item:1.08em;--price:1.08em;--desc:.66em;--thumb:3.1em;}
+.fmt-tv{--pw:1280px;--ph:720px;--base:14.5px;--pad:2.7em 3.4em;--gap:.8em;--colgap:2.6em;--title:3.7em;--kick:.78em;--slogan:1.12em;--meta:.72em;--cat:1.45em;--item:1.07em;--price:1.07em;--desc:.64em;--thumb:3.1em;}
+.fmt-delivery{--pw:1000px;--ph:1000px;--base:15.5px;--pad:2.6em 2.8em;--gap:.8em;--colgap:2.2em;--title:2.75em;--kick:.7em;--slogan:.95em;--meta:.68em;--cat:1.33em;--item:1.07em;--price:1.07em;--desc:.63em;--thumb:3.3em;}
+.fmt-insta{--pw:1080px;--ph:1350px;--base:18.5px;--pad:3.4em;--gap:.85em;--colgap:2.4em;--title:3.05em;--kick:.72em;--slogan:1em;--meta:.68em;--cat:1.42em;--item:1.08em;--price:1.08em;--desc:.64em;--thumb:5.6em;}
+.fmt-origin_a4{--pw:793.5px;--ph:1122.4px;--base:16px;}
+.fmt-origin_a5{--pw:559.2px;--ph:793.5px;--base:12.5px;}
+
+/* ================= THEMES (6) ================= */
+.theme-wood{--bg:#f7efe1;--ink:#2c2118;--muted:#8a7360;--accent:#9a5a2c;--on-accent:#ffffff;--line:#e2d2ba;--soft:#fdf8ee;--best:#b8791f;--new:#227a52;--rep:#9a5a2c;--local:#1e7a4d;--local-bg:#e9f2e6;--sold:#8e8378;--display:var(--serif);}
+.theme-black{--bg:#141318;--ink:#f3eee5;--muted:#ada394;--accent:#e3aa4d;--on-accent:#141318;--line:rgba(243,238,229,.16);--soft:#1d1b22;--best:#e3aa4d;--new:#5cc08d;--rep:#e3aa4d;--spicy1:#f08a3c;--spicy2:#ea5a3a;--spicy3:#e0432f;--local:#7fd6a6;--local-bg:rgba(127,214,166,.12);--sold:#7d776d;--display:var(--serif);}
+.theme-white{--bg:#ffffff;--ink:#17181c;--muted:#7f8288;--accent:#e2452a;--on-accent:#ffffff;--line:#e8e6e1;--soft:#faf9f7;--best:#1f2937;--new:#0f8a5f;--rep:#e2452a;--local:#1e7a4d;--local-bg:#e9f3ec;--sold:#8b8178;}
+.theme-green{--bg:#12241c;--ink:#eef3ea;--muted:#9db3a4;--accent:#e8c675;--on-accent:#12241c;--line:rgba(238,243,234,.16);--soft:#1a3127;--best:#e8c675;--new:#7fd6a6;--rep:#e8c675;--spicy1:#f2a05a;--spicy2:#ee6a4c;--spicy3:#e44d3c;--local:#9fe0b8;--local-bg:rgba(159,224,184,.12);--sold:#7e9488;--display:var(--serif);}
+.theme-retro{--bg:#f4e7c9;--ink:#2e241b;--muted:#81694f;--accent:#c54a2c;--on-accent:#ffffff;--line:#d9c39b;--soft:#fbf4e2;--best:#2f6a63;--new:#3f7d4a;--rep:#c54a2c;--local:#2f6a63;--local-bg:#e3ece4;--sold:#8f8474;--display:var(--serif);}
+.theme-coral{--bg:#fff7f3;--ink:#2b2a30;--muted:#8a7f80;--accent:#ff6a55;--on-accent:#ffffff;--line:#f3ddd6;--soft:#fff2ec;--best:#b8791f;--new:#1e8a5c;--rep:#ff6a55;--local:#1e7a4d;--local-bg:#e9f5ee;--sold:#91888a;}
+
+.deco{position:absolute;inset:0;pointer-events:none;z-index:0;}
+.theme-wood .deco{background:radial-gradient(70% 45% at 100% 0%, rgba(154,90,44,.10), transparent 70%),radial-gradient(60% 40% at 0% 100%, rgba(154,90,44,.08), transparent 70%);}
+.theme-wood .deco::before{content:'';position:absolute;left:calc(var(--pad)*.34);right:calc(var(--pad)*.34);top:calc(var(--pad)*.34);bottom:calc(var(--pad)*.34);border:1px solid rgba(154,90,44,.30);}
+.theme-black .deco{inset:calc(var(--pad)*.40);border:1px solid rgba(227,170,77,.5);}
+.theme-black .deco::before{content:'';position:absolute;left:0;right:0;top:0;height:36%;background:radial-gradient(60% 70% at 50% 0%, rgba(227,170,77,.15), rgba(227,170,77,0) 70%);}
+.theme-black .deco::after{content:'';position:absolute;inset:5px;border:1px solid rgba(227,170,77,.24);}
+.theme-white .deco{background:linear-gradient(180deg, rgba(226,69,42,.05) 0%, rgba(255,255,255,0) 26%);}
+.theme-white .deco::after{content:'';position:absolute;left:0;right:0;top:0;height:.4em;background:var(--accent);}
+.theme-green .deco{inset:calc(var(--pad)*.40);border:1px solid rgba(232,198,117,.45);}
+.theme-green .deco::before{content:'';position:absolute;left:0;right:0;top:0;height:40%;background:radial-gradient(60% 70% at 50% 0%, rgba(232,198,117,.12), rgba(232,198,117,0) 70%);}
+.theme-green .deco::after{content:'';position:absolute;inset:5px;border:1px solid rgba(232,198,117,.22);}
+.theme-retro .deco{inset:calc(var(--pad)*.38);border:2px solid rgba(197,74,44,.55);}
+.theme-retro .deco::after{content:'';position:absolute;inset:5px;border:1px dashed rgba(197,74,44,.45);}
+.theme-coral .deco{background:radial-gradient(45% 30% at 92% 4%, rgba(255,106,85,.16), transparent 70%),radial-gradient(40% 30% at 4% 96%, rgba(255,176,140,.18), transparent 70%);}
+.fmt-origin_a4 .deco,.fmt-origin_a5 .deco{display:none;}
+
+.inner{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;padding:var(--pad);font-size:calc(var(--base) * var(--u));}
+
+.head{text-align:var(--head-align);margin-bottom:calc(var(--gap)*1.65);position:relative;}
+.kick{font-size:var(--kick);letter-spacing:.3em;font-weight:700;color:var(--accent);text-transform:uppercase;margin-bottom:.7em;}
+.store{font-family:var(--display);font-size:var(--title);font-weight:800;line-height:1.08;margin:0;letter-spacing:.04em;}
+.theme-black .store{font-weight:700;letter-spacing:.08em;color:#fbf3e3;}
+.theme-white .store{font-weight:800;letter-spacing:.02em;}
+.theme-green .store{font-weight:700;letter-spacing:.08em;color:#f2f6ee;}
+.theme-retro .store{font-weight:800;letter-spacing:.05em;}
+.theme-coral .store{font-weight:800;letter-spacing:.01em;}
+.slogan{font-family:var(--display);font-size:var(--slogan);color:var(--muted);margin-top:.45em;font-weight:500;line-height:1.4;}
+.head-rule{display:block;width:3.6em;height:2.5px;background:var(--accent);margin:calc(var(--gap)*1.1) auto 0;}
+.head .meta{display:flex;flex-wrap:wrap;justify-content:var(--head-just);gap:.32em 1.2em;margin-top:.95em;font-size:var(--meta);color:var(--muted);line-height:1.45;}
+.mi{white-space:nowrap;}
+.mi b{color:var(--accent);font-weight:700;letter-spacing:.06em;margin-right:.45em;font-size:.92em;}
+.theme-white .head{text-align:left;border-left:.3em solid var(--accent);padding-left:.85em;}
+.theme-white .head-rule{display:none;}
+.theme-white .head .meta{justify-content:flex-start;}
+.theme-green .head{text-align:left;border-left:.32em solid var(--accent);padding-left:.9em;}
+.theme-green .head-rule{display:none;}
+.theme-green .head .meta{justify-content:flex-start;}
+.theme-retro .kick{display:inline-block;border:1.5px solid var(--accent);padding:.25em .8em;border-radius:3px;}
+.theme-black .head-rule{height:2px;}
+.theme-coral .head{background:rgba(255,255,255,.8);border-radius:1.25em;padding:1.05em 1.15em 1em;box-shadow:0 .45em 1.4em rgba(255,106,85,.10);}
+.theme-coral .head-rule{display:none;}
+
+.m-body{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));column-gap:var(--colgap);align-content:start;}
+.m-col{min-width:0;}
+.cat{margin-bottom:calc(var(--gap)*1.55);}
+.m-col .cat:last-child{margin-bottom:0;}
+.cat-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:.15em .55em;margin:0 0 calc(var(--gap)*.75);padding-bottom:.4em;border-bottom:1.5px solid var(--line);font-family:var(--display);font-size:var(--cat);font-weight:800;letter-spacing:.07em;line-height:1.2;}
+.cat-s{font-size:.48em;font-weight:600;color:var(--muted);letter-spacing:.06em;font-family:var(--font);}
+.cat.cont .cat-s::after{content:' · 계속';}
+.theme-black .cat-h{border-bottom-color:var(--accent);}
+.theme-green .cat-h{border-bottom-color:var(--accent);}
+.theme-retro .cat-h{border-bottom-style:dashed;}
+.theme-coral .cat-h{color:var(--accent);border-bottom:1.5px dashed var(--line);}
+.theme-white .cat-h{letter-spacing:.02em;}
+.items{list-style:none;margin:0;padding:0;}
+.item{display:flex;gap:calc(var(--gap)*.8);align-items:flex-start;padding:calc(var(--gap)*.42) 0;}
+.itxt{flex:1;min-width:0;}
+.irow{display:flex;align-items:baseline;gap:.4em;}
+.nm{font-size:var(--item);font-weight:700;letter-spacing:.005em;line-height:1.3;}
+.ien{font-size:calc(var(--desc)*.96);color:var(--muted);letter-spacing:.02em;margin-top:.02em;line-height:1.3;word-break:normal;}
+.lead{flex:1;min-width:.7em;border-bottom:1.5px dotted var(--line);transform:translateY(-.22em);}
+.pr{font-size:var(--price);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;font-family:var(--display);}
+.pr i{font-style:normal;font-weight:600;font-size:.68em;margin-left:.1em;color:var(--muted);font-family:var(--font);}
+.isub{display:flex;flex-wrap:wrap;align-items:center;gap:.3em .38em;margin-top:.24em;font-size:var(--desc);color:var(--muted);line-height:1.4;}
+.bg{display:inline-block;font-size:.94em;line-height:1.25;font-weight:800;letter-spacing:.04em;padding:.12em .58em;border-radius:99em;color:#fff;background:var(--accent);font-family:var(--font);white-space:nowrap;}
+.bg.best{background:var(--best);}
+.bg.new{background:var(--new);}
+.bg.rep{background:var(--rep);}
+.bg.spicy.s1{background:var(--spicy1);}
+.bg.spicy.s2{background:var(--spicy2);}
+.bg.spicy.s3{background:var(--spicy3);}
+.bg.local{background:var(--local-bg);color:var(--local);box-shadow:inset 0 0 0 1.2px var(--local);}
+.bg.portion{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.2px var(--line);}
+.bg.soldout{background:var(--sold);}
+.theme-wood .bg,.theme-retro .bg{border-radius:2px;}
+.theme-white .bg{border-radius:4px;}
+.theme-coral .bg{border-radius:99em;}
+.theme-black .bg.best,.theme-black .bg.rep,.theme-black .bg.new{color:#141318;}
+.theme-green .bg.best,.theme-green .bg.rep,.theme-green .bg.new{color:#12241c;}
+.item.soldout .nm,.item.soldout .pr{color:var(--muted);}
+.item.soldout .thumb{filter:grayscale(.7);opacity:.75;}
+.thumb{flex:none;width:var(--thumb);height:var(--thumb);border-radius:var(--rad);overflow:hidden;background:var(--soft);box-shadow:0 0 0 1px var(--line) inset;}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover;}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:1.05em;padding:4em 1em;border:2px dashed var(--line);border-radius:1em;}
+
+.foot{display:flex;align-items:baseline;justify-content:space-between;gap:1em;margin-top:calc(var(--gap)*1.1);padding-top:calc(var(--gap)*.75);border-top:1px solid var(--line);font-size:var(--meta);color:var(--muted);}
+.fnote{flex:1;min-width:0;line-height:1.45;}
+.faddr,.fhandle{white-space:nowrap;font-weight:700;color:var(--accent);letter-spacing:.02em;}
+.fmt-insta .foot{align-items:center;}
+.fmt-insta .fhandle{font-size:1.75em;font-weight:800;}
+.fmt-insta .fnote{font-size:.92em;}
+.fmt-tv .head{margin-bottom:calc(var(--gap)*1.45);}
+.fmt-delivery .head{margin-bottom:calc(var(--gap)*1.3);}
+.fmt-insta .head{margin-bottom:calc(var(--gap)*1.9);}
+.wm{margin-top:.55em;text-align:center;font-size:var(--meta);color:var(--muted);opacity:.85;}
+
+/* ================= ORIGIN BOARD (A4 / A5) ================= */
+.fmt-origin_a4 .inner{font-size:calc(16px * var(--u));padding:2.15em 2.1em;}
+.fmt-origin_a5 .inner{font-size:calc(12.5px * var(--u));padding:2em 1.9em;}
+.o-wrap{flex:1;min-height:0;display:flex;flex-direction:column;border:.26em solid var(--ink);border-radius:4px;padding:1.05em 1.35em .75em;position:relative;background:var(--bg);overflow:hidden;}
+.o-wrap::before{content:'';position:absolute;inset:.3em;border:1.5px solid var(--ink);pointer-events:none;}
+.o-head{text-align:center;padding-bottom:.55em;border-bottom:.3em double var(--ink);}
+.o-law{font-size:.64em;color:var(--muted);font-weight:600;letter-spacing:.01em;line-height:1.4;}
+.o-title{font-family:var(--display);font-size:3.3em;font-weight:900;letter-spacing:.12em;margin:.06em 0 .03em;line-height:1.12;}
+.o-store{font-size:1.02em;font-weight:800;line-height:1.3;}
+.o-th{display:flex;gap:1em;padding:.4em .25em .32em;border-bottom:1.5px solid var(--ink);font-size:.66em;font-weight:800;letter-spacing:.16em;color:var(--muted);}
+.o-th span:first-child{flex:0 0 33%;}
+.o-th span:last-child{flex:1;padding-left:.9em;}
+.o-rows{list-style:none;margin:0;padding:0;flex:1;min-height:0;display:flex;flex-direction:column;}
+.o-row{flex:1;min-height:0;display:flex;align-items:center;gap:0;padding:.3em .25em;border-bottom:1.5px solid var(--line);}
+.o-row:last-child{border-bottom:0;}
+.o-menu{flex:0 0 33%;font-size:1.14em;font-weight:800;line-height:1.24;padding-right:.7em;border-right:1px solid var(--line);align-self:stretch;display:flex;align-items:center;}
+.o-origin{flex:1;min-width:0;font-size:1.26em;font-weight:800;line-height:1.24;letter-spacing:-.005em;padding-left:1em;}
+.o-empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:1em;border:1.5px dashed var(--line);border-radius:.6em;margin:.6em 0;padding:1em;}
+.o-foot{flex:none;text-align:center;color:var(--muted);font-size:.76em;padding-top:.45em;line-height:1.45;border-top:1.5px solid var(--line);}
+.o-foot span{font-size:.94em;}
+
+/* ================= PRINT ================= */
+@media print{
+  html,body{background:#fff !important;margin:0 !important;padding:0 !important;height:auto !important;overflow:visible !important}
+  #app{display:none !important}
+  .page{margin:0 !important;box-shadow:none !important;border-radius:0 !important;transform:none !important}
+  .page.printing{position:absolute !important;left:0 !important;top:0 !important;width:var(--pw) !important;height:var(--ph) !important}
+  .page,.page *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
+}
+</style>
+<style id="page-rule">@page{size:210mm 297mm;margin:0}</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">食</div>
+      <div>
+        <b>식당·주점 메뉴판 자동 생성기</b><span id="tierTag" class="tier">PREMIUM</span>
+        <small>한 번 입력 → A4·A3·A5·TV·배달앱·인스타 메뉴판 + 원산지 표시판 A4·A5 자동 완성 · 오프라인 HTML 1파일</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" data-action="json-save">JSON 저장</button>
+      <button type="button" class="btn ghost" data-action="json-load">JSON 열기</button>
+      <button type="button" class="btn ghost" data-action="import-csv">CSV 가져오기</button>
+      <button type="button" class="btn dark" data-action="png">PNG 저장</button>
+      <button type="button" class="btn primary" data-action="print">인쇄 · PDF 저장</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="editor" id="editor">
+      <div class="upbanner" id="upBanner" hidden>
+        <div class="upb-title">무료 버전으로 만들고 있어요</div>
+        <div class="upb-sub">무료: 테마 2종 · A4 세로 · 인스타그램 1080×1350 · 원산지 표시판 A4<br>풀패키지: 테마 6종 · A4 가로 · A3 · A5 · TV · 배달앱 · 원산지 A5 + 사진 삽입 + 배지 7종 + PPTX·POP·테이블텐트</div>
+        <button type="button" class="btn primary sm" data-action="upgrade">풀패키지 구성 보기</button>
+      </div>
+      <section class="sec">
+        <div class="sec-head"><h3><span class="num">1</span>예시 프리셋</h3><span class="hint">버튼 한 번으로 채우기</span></div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h3><span class="num">2</span>매장 정보</h3></div>
+        <div class="meta-grid" id="metaFields"></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h3><span class="num">3</span>테마</h3><span class="hint" id="themeHint"></span></div>
+        <div class="theme-grid" id="themeGrid"></div>
+      </section>
+      <section class="sec" id="secOrigin">
+        <div class="sec-head"><h3><span class="num">4</span>원산지 표시</h3><span class="hint">원산지 표시판 A4 · A5 자동 완성</span></div>
+        <p class="note">음식명과 원산지를 적으면 <b>원산지 표시판</b>이 자동으로 만들어집니다. 위쪽 탭에서 <b>원산지 A4</b> 또는 <b>원산지 A5</b>를 골라 확인하세요. 실제 사용하는 식재료의 원산지와 같아야 합니다.</p>
+        <div class="qchips" id="originQuick">
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="쌀" data-origin="국내산">+ 쌀: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="배추김치" data-origin="배추: 국내산, 고춧가루: 국내산">+ 배추김치</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="쇠고기" data-origin="국내산 한우">+ 쇠고기: 국내산 한우</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="돼지고기" data-origin="국내산">+ 돼지고기: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="닭고기" data-origin="국내산">+ 닭고기: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="오리고기" data-origin="국내산">+ 오리고기: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="고등어" data-origin="국내산">+ 고등어: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="오징어" data-origin="국내산">+ 오징어: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="낙지" data-origin="국내산">+ 낙지: 국내산</button>
+          <button type="button" class="qchip" data-action="origin-quick" data-menu="두부" data-origin="콩: 국내산">+ 두부: 콩 국내산</button>
+        </div>
+        <p class="hint" style="display:block;margin-bottom:6px">자주 쓰는 재료를 한 번에 추가 → 메뉴명만 고치세요</p>
+        <div id="originRows"></div>
+        <button type="button" class="btn ghost sm" data-action="origin-add">+ 원산지 항목 추가</button>
+        <label class="fld wide" style="margin-top:8px"><span>원산지 표시판 하단 문구</span>
+          <input type="text" id="originNoteInput" data-meta="originNote" placeholder="원산지 표시는 식재료 수급 상황에 따라 변동될 수 있습니다.">
+        </label>
+        <details class="ref">
+          <summary>원산지 표시 대상 품목 29종 · 표시판 기준 보기</summary>
+          <div style="margin-top:5px"><b>농산물 9품목</b> — 쇠고기, 돼지고기, 닭고기, 오리고기, 양고기, 염소(유산양)고기, 배추김치(배추와 고춧가루), 쌀(밥·죽·누룽지), 콩(두부류·콩국수·콩비지)</div>
+          <div style="margin-top:4px"><b>수산물 20품목</b> — 넙치, 조피볼락, 참돔, 미꾸라지, 뱀장어, 낙지, 명태(황태·북어 등 건조 제외), 고등어, 갈치, 오징어, 꽃게, 참조기, 다랑어, 아귀, 주꾸미, 가리비, 우렁쉥이(멍게), 전복, 방어, 부세</div>
+          <div style="margin-top:4px"><b>표시 예</b> — 국내산 쇠고기는 ‘국내산 한우’처럼 식육 종류를 함께 표시 · 배추김치는 배추와 고춧가루를 각각 표시 · 섞은 경우 비율이 높은 순서대로 표시</div>
+          <div style="margin-top:4px"><b>원산지 표시판 법정 기준</b> — 표제 ‘원산지 표시판’ · 크기 29×42cm 이상 · 글자 60포인트 이상(음식명 30포인트 이상) · 바탕색과 다른 선명한 글자색</div>
+          <div style="margin-top:4px">A4·A5 출력물은 테이블·카운터·메뉴판 게시용입니다. 벽면 게시판이 필요하면 인쇄 창에서 <b>용지 A3 · 배율 141%</b>로 확대 인쇄하세요.</div>
+        </details>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h3><span class="num">5</span>메뉴 편집</h3><span class="hint" id="menuCount"></span></div>
+        <div class="csv-bar">
+          <button type="button" class="linkbtn" data-action="sample-csv">예시 CSV 양식 받기</button>
+          <span class="sep">·</span>
+          <button type="button" class="linkbtn" data-action="import-csv">CSV로 한 번에 넣기</button>
+        </div>
+        <div id="catList"></div>
+        <button type="button" class="btn ghost" data-action="cat-add" style="width:100%;margin-top:8px">+ 카테고리 추가</button>
+        <div class="qc" id="stdCats"></div>
+      </section>
+      <section class="sec">
+        <div class="sec-head"><h3><span class="num">6</span>백업 · 예시</h3></div>
+        <div class="btnrow">
+          <button type="button" class="btn ghost sm" data-action="json-save">JSON 백업 저장</button>
+          <button type="button" class="btn ghost sm" data-action="json-load">JSON 불러오기</button>
+          <button type="button" class="btn ghost sm" data-action="reset-demo">한식·백반집 불러오기</button>
+          <button type="button" class="btn ghost sm danger" data-action="clear-all">전체 비우기</button>
+        </div>
+        <div class="autosave" id="autosave">자동 저장 준비됨</div>
+      </section>
+    </aside>
+    <section class="preview">
+      <div class="preview-bar"><div class="fmt-tabs" id="fmtTabs"></div></div>
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage" id="stage"><div class="page" id="page"></div></div>
+      </div>
+      <div class="stage-info" id="stageInfo"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button type="button" class="mclose" data-action="modal-close" aria-label="닫기">&times;</button>
+    <div class="mkick">RESTAURANT MENU MAKER</div>
+    <h2 id="modalTitle">풀패키지에서 사용할 수 있어요</h2>
+    <p id="modalDesc"></p>
+    <ul class="mlist">
+      <li><b>6종 테마</b> — 따뜻한 우드 한식 · 모던 블랙 주점 · 깔끔 화이트 분식 · 딥그린 로컬 · 레트로 크림 · 코랄 캐주얼</li>
+      <li><b>9가지 출력</b> — A4 세로/가로 · A3 · A5 · TV 16:9 · 배달앱 1000×1000 · 인스타 1080×1350 · 원산지 표시판 A4 · 원산지 표시판 A5</li>
+      <li><b>배지 7종</b> — BEST · 대표 · 신메뉴 · 매운맛 1~3단계 · 국내산 · 1인분/2인분 · 품절</li>
+      <li><b>사진 삽입 · 프리셋 3종 · 원산지 표시판 자동 생성</b></li>
+      <li><b>PPTX 5종 · 원산지 표시판 단독 양식 · POP 4종 · 테이블텐트 2종 · SNS 홍보 이미지 · 사용가이드 PDF</b></li>
+    </ul>
+    <div class="mrow" id="modalLinks"></div>
+    <p class="msmall">무료 버전에서는 A4 세로 · 인스타그램 1080×1350 · 원산지 표시판 A4 · 테마 2종을 계속 무료로 사용할 수 있어요.</p>
+  </div>
+</div>
+
+<input type="file" id="photoInput" accept="image/*" hidden>
+<input type="file" id="jsonInput" accept=".json,application/json" hidden>
+<input type="file" id="csvInput" accept=".csv,text/csv,text/plain" hidden>
+
+<script>
+/*__BUILD_START__*/
+const BUILD = {"tier":"FREE","themes":["wood","white"],"formats":["a4p","insta","origin_a4"],"photos":false,"badges":false,"watermark":true,"links":{"ctee":"","kmong":"","payhip":""}};
+/*__BUILD_END__*/
+
+const LS_KEY = 'restaurantMenuGen.v1';
+const $ = (s, r) => (r||document).querySelector(s);
+const $$ = (s, r) => Array.from((r||document).querySelectorAll(s));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escAttr(s){ return esc(s).replace(/\r?\n/g,' '); }
+function priceHtml(p){
+  const t = String(p==null?'':p).trim();
+  if(!t) return '';
+  if(/^[\d,]+$/.test(t)) return t + '<i>원</i>';
+  return esc(t);
+}
+
+const THEMES = [
+  {id:'wood',  name:'따뜻한 우드 한식', sw:['#f7efe1','#9a5a2c','#2c2118']},
+  {id:'black', name:'모던 블랙 주점',   sw:['#141318','#e3aa4d','#f3eee5']},
+  {id:'white', name:'깔끔 화이트 분식', sw:['#ffffff','#e2452a','#17181c']},
+  {id:'green', name:'딥그린 로컬',     sw:['#12241c','#e8c675','#eef3ea']},
+  {id:'retro', name:'레트로 크림',     sw:['#f4e7c9','#c54a2c','#2e241b']},
+  {id:'coral', name:'코랄 캐주얼',     sw:['#fff7f3','#ff6a55','#2b2a30']},
+];
+
+const ALLERGENS = ['난류','우유','메밀','땅콩','대두','밀','고등어','게','새우','돼지고기','복숭아','토마토','아황산류','호두','닭고기','쇠고기','오징어','조개류','잣'];
+
+const FORMATS = {
+  a4p:       {tab:'A4 세로',   sub:'210×297mm',   file:'A4세로',   w:793.5, h:1122.4, mm:[210,297], scale:3,   paper:true,  percol:8, maxcols:3, kind:'menu'},
+  a4l:       {tab:'A4 가로',   sub:'297×210mm',   file:'A4가로',   w:1122.5,h:793.5,  mm:[297,210], scale:3,   paper:true,  percol:5, maxcols:3, kind:'menu'},
+  a3:        {tab:'A3',        sub:'297×420mm',   file:'A3',       w:1122.5,h:1587.3, mm:[297,420], scale:2.5, paper:true,  percol:5, maxcols:4, kind:'menu'},
+  a5:        {tab:'A5',        sub:'148×210mm',   file:'A5',       w:559.2, h:793.5,  mm:[148,210], scale:3,   paper:true,  percol:8, maxcols:2, kind:'menu'},
+  tv:        {tab:'TV 16:9',   sub:'1920×1080px', file:'TV16x9',   w:1280,  h:720,    mm:[338.8,190.6], scale:1.5, paper:false, percol:5, maxcols:4, kind:'menu'},
+  delivery:  {tab:'배달앱',    sub:'1000×1000px', file:'배달앱',   w:1000,  h:1000,   mm:[264.7,264.7], scale:1,  paper:false, percol:7, maxcols:3, kind:'menu'},
+  insta:     {tab:'인스타',    sub:'1080×1350px', file:'인스타',   w:1080,  h:1350,   mm:[285.9,357.3], scale:1,  paper:false, percol:8, maxcols:2, kind:'menu'},
+  origin_a4: {tab:'원산지 A4', sub:'210×297mm',   file:'원산지표시판-A4', w:793.5, h:1122.4, mm:[210,297], scale:3, paper:true, percol:1, maxcols:1, kind:'origin'},
+  origin_a5: {tab:'원산지 A5', sub:'148×210mm',   file:'원산지표시판-A5', w:559.2, h:793.5,  mm:[148,210], scale:3, paper:true, percol:1, maxcols:1, kind:'origin'},
+};
+const FORMAT_ORDER = ['a4p','a4l','a3','a5','tv','delivery','insta','origin_a4','origin_a5'];
+const isOriginLayout = (l) => { const F = FORMATS[l]; return !!(F && F.kind === 'origin'); };
+
+const META_FIELDS = [
+  {key:'storeName', label:'매장명', ph:'정든 밥상', wide:true},
+  {key:'sub', label:'영문·서브 타이틀', ph:'KOREAN HOME TABLE'},
+  {key:'slogan', label:'슬로건·한 줄 소개', ph:'매일 아침 지은 밥, 엄마 손맛 그대로'},
+  {key:'hours', label:'영업시간', ph:'매일 11:00 – 21:00 (브레이크 15:00 – 17:00)'},
+  {key:'phone', label:'전화번호', ph:'02-1234-5678'},
+  {key:'instagram', label:'인스타그램·SNS 핸들', ph:'@jeongdeun.table'},
+  {key:'address', label:'주소', ph:'서울시 OO구 OO로 123 1층', wide:true},
+  {key:'notice', label:'하단 안내 문구', ph:'포장·배달 가능 · 공기밥 리필 무료 · 포장 용기 500원', wide:true},
+];
+
+const STD_CATS = [
+  ['메인 식사','한 상 가득'],
+  ['분식·사이드','간단하게 한 끼'],
+  ['안주·요리','한 잔 곁들여'],
+  ['세트','알뜰 세트'],
+  ['주류·음료','시원하게'],
+];
+
+/* ---------- presets ---------- */
+function mkItem(name, en, price, desc, o){
+  o = o || {};
+  return {id:uid(), name:name, en:en||'', price:price||'', desc:desc||'', badge:o.badge||'', spice:o.spice||0, local:!!o.local, portion:o.portion||'', soldout:!!o.soldout, allergy:o.allergy||'', photo:null};
+}
+function mkCat(name, sub, items){ return {id:uid(), name:name, sub:sub||'', items:items}; }
+function mkRow(menu, origin){ return {id:uid(), menu:menu, origin:origin}; }
+const ORIGIN_NOTE = '원산지 표시는 식재료 수급 상황에 따라 변동될 수 있습니다.';
+
+function presetKorean(){
+  return {
+    meta: {
+      storeName:'정든 밥상', sub:'KOREAN HOME TABLE', slogan:'매일 아침 지은 밥, 엄마 손맛 그대로',
+      hours:'매일 11:00 – 21:00 (브레이크 15:00 – 17:00)', phone:'02-1234-5678', instagram:'@jeongdeun.table',
+      address:'서울시 OO구 OO로 123 1층',
+      notice:'포장·배달 가능 · 공기밥 리필 무료 · 포장 용기 500원',
+      originNote: ORIGIN_NOTE
+    },
+    theme:'wood', layout:'a4p', preset:'korean',
+    categories:[
+      mkCat('메인 식사','한 상 가득',[
+        mkItem('김치찌개','Kimchi Jjigae','10,000','묵은지와 돼지고기를 푹 끓인 얼큰한 국물',{badge:'대표',spice:2,portion:'1인분',allergy:'10'}),
+        mkItem('된장찌개','Doenjang Jjigae','10,000','직접 담근 된장과 두부, 애호박',{badge:'BEST',portion:'1인분',allergy:'5'}),
+        mkItem('청국장','Cheonggukjang','11,000','냄새 걱정 없는 구수한 청국장',{portion:'1인분',allergy:'5'}),
+        mkItem('제육볶음','Spicy Pork Stir-fry','13,000','매콤달콤 불맛 가득한 제육볶음',{spice:2,portion:'1인분',allergy:'10'}),
+        mkItem('고등어구이','Grilled Mackerel','12,000','노릇하게 구운 고등어 한 손',{portion:'1인분',allergy:'7'}),
+        mkItem('한우 불고기','Hanwoo Bulgogi','16,000','국내산 한우로 만든 달달한 불고기',{local:true,portion:'1인분',allergy:'16'}),
+        mkItem('삼계탕','Samgyetang','16,000','영계 한 마리를 통째로 끓인 보양식',{local:true,portion:'1인분',allergy:'15'}),
+      ]),
+      mkCat('안주·요리','한 잔 술과 함께',[
+        mkItem('계란말이','Rolled Omelet','9,000','폭신하고 부드러운 계란말이',{allergy:'1'}),
+        mkItem('해물파전','Seafood Scallion Pancake','13,000','오징어와 새우를 듬뿍 넣어 바삭하게',{badge:'대표',portion:'2인분',allergy:'9,17'}),
+        mkItem('두부김치','Tofu with Stir-fried Kimchi','12,000','고기 없이도 고소한 두부김치',{spice:2,portion:'2인분',allergy:'5,10'}),
+        mkItem('모둠전','Assorted Korean Pancakes','15,000','동태·깻잎·애호박을 골고루',{portion:'2인분',allergy:'1,6'}),
+        mkItem('잡채','Japchae','12,000','쫄깃한 당면과 채소 가득',{portion:'2인분',allergy:'5,6'}),
+      ]),
+      mkCat('세트','알뜰 한 상',[
+        mkItem('찌개 한 상','Jjigae Set','13,000','찌개 + 계란말이 + 공기밥·반찬 5종',{badge:'BEST',portion:'1인분'}),
+        mkItem('제육 한 상','Spicy Pork Set','16,000','제육볶음 + 찌개 + 공기밥·반찬 5종',{spice:2,portion:'1인분',allergy:'10'}),
+        mkItem('불고기 한 상','Bulgogi Set','19,000','한우 불고기 + 찌개 + 공기밥·반찬 5종',{badge:'대표',local:true,portion:'1인분',allergy:'16'}),
+        mkItem('가족 상차림','Family Table','48,000','찌개 2 + 불고기 + 제육 + 계란말이 + 잡채',{portion:'3~4인분'}),
+      ]),
+      mkCat('주류·음료','한 잔 곁들여',[
+        mkItem('소주','Soju','5,000','참이슬 · 처음처럼'),
+        mkItem('맥주','Beer','5,000','카스 · 테라 · 켈리',{allergy:'6'}),
+        mkItem('막걸리','Makgeolli','5,000','국순당 생막걸리'),
+        mkItem('탄산·음료','Soft Drink','2,000','콜라 · 사이다 · 식혜'),
+      ]),
+    ],
+    originRows:[
+      mkRow('김치찌개','배추김치(배추: 국내산, 고춧가루: 국내산) · 돼지고기: 국내산'),
+      mkRow('된장찌개 · 청국장','두부(콩: 국내산) · 애호박: 국내산'),
+      mkRow('제육볶음','돼지고기: 국내산'),
+      mkRow('한우 불고기','쇠고기: 국내산 한우'),
+      mkRow('고등어구이','고등어: 국내산'),
+      mkRow('삼계탕','닭고기: 국내산 · 찹쌀: 국내산'),
+      mkRow('해물파전','오징어: 국내산 · 새우: 국내산'),
+      mkRow('두부김치','두부(콩: 국내산) · 돼지고기: 국내산'),
+      mkRow('모둠전','동태: 러시아산 · 애호박: 국내산'),
+      mkRow('공기밥 · 누룽지','쌀: 국내산'),
+    ]
+  };
+}
+
+function presetBunsik(){
+  return {
+    meta: {
+      storeName:'행복김밥', sub:'HAPPY GIMBAP & SNACK', slogan:'매일 아침 싸는 따끈한 한 줄',
+      hours:'매일 09:00 – 21:00', phone:'02-2345-6789', instagram:'@happy.gimbap',
+      address:'서울시 OO구 OO로 123 1층',
+      notice:'전 메뉴 포장 가능 · 김밥 5줄 이상 단체 주문 환영',
+      originNote: ORIGIN_NOTE
+    },
+    theme:'white', layout:'a4p', preset:'bunsik',
+    categories:[
+      mkCat('김밥·분식','주문 즉시 싸드려요',[
+        mkItem('원조 김밥','Original Gimbap','3,500','계란·단무지·당근·시금치·우엉',{badge:'BEST',allergy:'1,6'}),
+        mkItem('치즈 김밥','Cheese Gimbap','4,500','고소한 자연치즈 듬뿍',{allergy:'1,2,6'}),
+        mkItem('참치 김밥','Tuna Gimbap','4,500','고소한 참치와 마요네즈',{badge:'대표',allergy:'1,6'}),
+        mkItem('김치 김밥','Kimchi Gimbap','4,500','국내산 배추김치로 매콤하게',{spice:1,allergy:'1,6'}),
+        mkItem('떡볶이','Tteokbokki','4,000','쫄깃한 밀떡과 어묵, 비법 고추장 양념',{spice:2,allergy:'5,6'}),
+        mkItem('라볶이','Rabokki','5,500','떡볶이에 라면 사리까지 푸짐하게',{badge:'대표',spice:2,allergy:'5,6'}),
+        mkItem('라면','Ramyeon','4,000','얼큰한 국물 라면',{spice:1,allergy:'5,6'}),
+        mkItem('김치우동','Kimchi Udon','5,500','칼칼한 국물에 굵은 우동 면',{badge:'신메뉴',spice:1,allergy:'6'}),
+      ]),
+      mkCat('사이드','튀김·만두·순대',[
+        mkItem('김말이','Fried Seaweed Roll','3,000','바삭한 김말이 3개',{allergy:'5,6'}),
+        mkItem('오징어 튀김','Fried Squid','3,500','통오징어를 바삭하게 튀겨낸 별미',{allergy:'6,17'}),
+        mkItem('왕만두','King Dumplings','4,000','속이 꽉 찬 고기 왕만두 4개',{badge:'BEST',allergy:'5,6,10'}),
+        mkItem('찰순대','Korean Blood Sausage','5,000','쫀득한 찰순대와 소금·간장',{allergy:'10'}),
+        mkItem('어묵 국물','Fish Cake Soup','2,000','따끈한 동그란 어묵 한 그릇'),
+      ]),
+      mkCat('세트','알뜰 세트',[
+        mkItem('김밥+라면 세트','Gimbap & Ramyeon Set','7,000','원조 김밥 한 줄 + 라면 한 그릇',{badge:'BEST',portion:'1인분',allergy:'1,5,6'}),
+        mkItem('떡볶이+튀김 세트','Tteokbokki & Fry Set','6,500','떡볶이 + 튀김 3종',{badge:'대표',portion:'1인분',allergy:'5,6'}),
+        mkItem('김밥 2줄+어묵 세트','Gimbap 2 & Fish Cake','8,000','원조 김밥 2줄 + 어묵 국물',{portion:'1인분',allergy:'1,6'}),
+        mkItem('분식 모둠 세트','Snack Platter Set','12,000','떡볶이 + 김밥 2줄 + 튀김 4종',{portion:'2인분',allergy:'1,5,6'}),
+      ]),
+      mkCat('음료','시원하게',[
+        mkItem('콜라·사이다','Cola · Cider','2,000','탄산음료 250ml'),
+        mkItem('식혜','Sikhye','2,500','국내산 쌀로 만든 식혜'),
+        mkItem('바나나맛 우유','Banana Milk','2,000','',{soldout:true,allergy:'2'}),
+      ]),
+    ],
+    originRows:[
+      mkRow('원조·치즈·김치 김밥','쌀: 국내산 · 계란: 국내산'),
+      mkRow('참치 김밥','참치: 원양산(태평양산)'),
+      mkRow('김치 김밥 · 김치우동','배추김치(배추: 국내산, 고춧가루: 중국산)'),
+      mkRow('떡볶이 · 라볶이','어묵(연육: 중국산) · 배추김치(배추: 국내산, 고춧가루: 중국산)'),
+      mkRow('왕만두','돼지고기: 국내산 · 배추: 국내산'),
+      mkRow('찰순대','돼지고기: 국내산 · 돼지창자: 국내산'),
+      mkRow('오징어 튀김','오징어: 국내산'),
+      mkRow('어묵 국물 · 김말이','어묵(연육: 중국산)'),
+    ]
+  };
+}
+
+function presetPocha(){
+  return {
+    meta: {
+      storeName:'밤도깨비 포차', sub:'BAMDOGGAEBI POCHA', slogan:'오늘 하루 수고했어요, 한 잔 하러 오세요',
+      hours:'매일 17:00 – 새벽 02:00', phone:'02-3456-7890', instagram:'@bamdoggaebi.pocha',
+      address:'서울시 OO구 OO로 123 1층',
+      notice:'2차·단체 환영 · 안주 주문 시 기본 안주 서비스 · 콜키지 10,000원',
+      originNote: ORIGIN_NOTE
+    },
+    theme:'black', layout:'a4p', preset:'pocha',
+    categories:[
+      mkCat('대표 안주','한 상 든든하게',[
+        mkItem('통삼겹 구이','Grilled Pork Belly','32,000','숯불에 노릇하게 구워 파채·쌈채소와 함께',{badge:'대표',local:true,portion:'2인분',allergy:'10'}),
+        mkItem('매운 닭발','Spicy Chicken Feet','18,000','숯불 향 가득, 화끈한 매운 닭발',{badge:'BEST',spice:3,portion:'2인분',allergy:'15'}),
+        mkItem('치즈 불닭','Cheese Buldak','21,000','매콤한 불닭에 고소한 모차렐라 치즈',{spice:2,portion:'2인분',allergy:'2,15'}),
+        mkItem('오리 주물럭','Spicy Duck Stir-fry','25,000','국내산 오리를 매콤달콤하게 볶아낸 안주',{local:true,portion:'2인분',allergy:'15'}),
+        mkItem('해물 모둠 전골','Seafood Hot Pot','29,000','낙지·오징어·넙치를 푸짐하게 담은 전골',{portion:'2인분',allergy:'17,18'}),
+        mkItem('골뱅이 소면','Spicy Whelk with Noodles','20,000','새콤달콤 매콤한 골뱅이 무침과 소면',{spice:2,portion:'2인분',allergy:'6,18'}),
+      ]),
+      mkCat('사이드·요리','한 잔 더 생각나게',[
+        mkItem('눈꽃 치즈 계란말이','Cheese Rolled Omelet','14,000','폭신한 계란말이에 눈꽃 치즈 듬뿍',{allergy:'1,2'}),
+        mkItem('김치전','Kimchi Pancake','12,000','겉바속촉 바삭한 김치전',{spice:1,allergy:'5,6'}),
+        mkItem('오징어 버터구이','Butter Grilled Squid','19,000','버터에 구워 고소한 오징어 한 마리',{allergy:'17'}),
+        mkItem('감자치즈 고로케','Potato Cheese Croquette','9,000','바삭한 감자 고로케 4개',{badge:'신메뉴',allergy:'1,2,6'}),
+        mkItem('치즈볼','Cheese Balls','8,000','쭉 늘어나는 모차렐라 치즈볼 6개',{allergy:'1,2,6'}),
+        mkItem('타코와사비','Taco Wasabi','13,000','와사비의 알싸함과 타코의 쫄깃함',{allergy:'6,8,14'}),
+      ]),
+      mkCat('세트','같이 마시면 더 즐거워',[
+        mkItem('포차 세트 A','Pocha Set A','39,000','통삼겹 구이 + 김치전 + 기본 안주 3종',{badge:'대표',portion:'2인분',allergy:'10'}),
+        mkItem('포차 세트 B','Pocha Set B','49,000','매운 닭발 + 해물 모둠 전골 + 치즈볼 · 기본 안주',{badge:'BEST',spice:2,portion:'3~4인분',allergy:'15,17,18'}),
+      ]),
+      mkCat('주류·음료','오늘의 한 잔',[
+        mkItem('하이볼','Highball','8,000','위스키와 토닉, 레몬을 넣은 시원한 하이볼',{badge:'신메뉴',allergy:'2'}),
+        mkItem('소주','Soju','5,000','참이슬 · 처음처럼 · 진로'),
+        mkItem('맥주','Beer','5,000','생맥주 500cc · 병맥주',{allergy:'6'}),
+        mkItem('막걸리','Makgeolli','5,000','국순당 생막걸리'),
+        mkItem('토닉워터','Tonic Water','3,000','진저 토닉워터'),
+        mkItem('얼음','Ice','1,000','얼음 컵'),
+      ]),
+    ],
+    originRows:[
+      mkRow('통삼겹 구이','돼지고기: 국내산'),
+      mkRow('오리 주물럭','오리고기: 국내산'),
+      mkRow('매운 닭발 · 치즈 불닭','닭고기: 국내산'),
+      mkRow('해물 모둠 전골','낙지: 국내산 · 오징어: 국내산 · 넙치: 국내산'),
+      mkRow('골뱅이 소면','골뱅이: 국내산 · 소면(밀: 국내산)'),
+      mkRow('공기밥 · 주먹밥','쌀: 국내산'),
+      mkRow('눈꽃 치즈 계란말이','계란: 국내산'),
+    ]
+  };
+}
+
+const PRESETS = [
+  {id:'korean', label:'한식·백반집', desc:'따뜻한 우드 · 찌개·백반·제육·불고기·한 상 세트', sw:['#f7efe1','#9a5a2c','#2c2118']},
+  {id:'bunsik', label:'분식·김밥집', desc:'깔끔 화이트 · 김밥·라볶이·튀김·알뜰 세트', sw:['#ffffff','#e2452a','#17181c']},
+  {id:'pocha',  label:'감성 포차·주점', desc:'모던 블랙 · 통삼겹·닭발·해물전골·하이볼', sw:['#141318','#e3aa4d','#f3eee5']},
+];
+const PRESET_FUNCS = {korean: presetKorean, bunsik: presetBunsik, pocha: presetPocha};
+function presetState(id){ const fn = PRESET_FUNCS[id] || presetKorean; return fn(); }
+function demoState(){ return presetKorean(); }
+
+const SAMPLE_CSV = '카테고리,메뉴명,영문명,가격,설명,배지,매운맛,국내산,인분,품절,알레르기\n' +
+'메인 식사,김치찌개,Kimchi Jjigae,"10,000",묵은지와 돼지고기를 푹 끓인 얼큰한 국물,대표,2,,1인분,,10\n' +
+'메인 식사,된장찌개,Doenjang Jjigae,"10,000","직접 담근 된장과 두부, 애호박",BEST,0,,1인분,,5\n' +
+'메인 식사,청국장,Cheonggukjang,"11,000",냄새 걱정 없는 구수한 청국장,,0,,1인분,,5\n' +
+'메인 식사,제육볶음,Spicy Pork Stir-fry,"13,000",매콤달콤 불맛 가득한 제육볶음,,2,,1인분,,10\n' +
+'메인 식사,고등어구이,Grilled Mackerel,"12,000",노릇하게 구운 고등어 한 손,,0,,1인분,,7\n' +
+'메인 식사,한우 불고기,Hanwoo Bulgogi,"16,000",국내산 한우로 만든 달달한 불고기,,0,Y,1인분,,16\n' +
+'메인 식사,삼계탕,Samgyetang,"16,000",영계 한 마리를 통째로 끓인 보양식,,0,Y,1인분,,15\n' +
+'안주·요리,계란말이,Rolled Omelet,"9,000",폭신하고 부드러운 계란말이,,0,,,,1\n' +
+'안주·요리,해물파전,Seafood Scallion Pancake,"13,000",오징어와 새우를 듬뿍 넣어 바삭하게,대표,0,,2인분,,"9,17"\n' +
+'안주·요리,두부김치,Tofu with Stir-fried Kimchi,"12,000",고기 없이도 고소한 두부김치,,2,,2인분,,"5,10"\n' +
+'안주·요리,모둠전,Assorted Korean Pancakes,"15,000",동태·깻잎·애호박을 골고루,,0,,2인분,,"1,6"\n' +
+'안주·요리,잡채,Japchae,"12,000",쫄깃한 당면과 채소 가득,,0,,2인분,,"5,6"\n' +
+'세트,찌개 한 상,Jjigae Set,"13,000",찌개 + 계란말이 + 공기밥·반찬 5종,BEST,0,,1인분,,\n' +
+'세트,제육 한 상,Spicy Pork Set,"16,000",제육볶음 + 찌개 + 공기밥·반찬 5종,,2,,1인분,,10\n' +
+'세트,불고기 한 상,Bulgogi Set,"19,000",한우 불고기 + 찌개 + 공기밥·반찬 5종,대표,0,Y,1인분,,16\n' +
+'세트,가족 상차림,Family Table,"48,000",찌개 2 + 불고기 + 제육 + 계란말이 + 잡채,,0,,3~4인분,,\n' +
+'주류·음료,소주,Soju,"5,000",참이슬 · 처음처럼,,0,,,,,\n' +
+'주류·음료,맥주,Beer,"5,000",카스 · 테라 · 켈리,,0,,,,6\n' +
+'주류·음료,막걸리,Makgeolli,"5,000",국순당 생막걸리,,0,,,,,\n' +
+'주류·음료,탄산·음료,Soft Drink,"2,000",콜라 · 사이다 · 식혜,,0,,,,,\n';
+
+function normalizeState(raw){
+  const d = demoState();
+  if(!raw || typeof raw !== 'object') return d;
+  const s = {
+    meta: Object.assign({}, d.meta, (raw.meta && typeof raw.meta === 'object') ? raw.meta : {}),
+    theme: raw.theme || d.theme,
+    layout: raw.layout || d.layout,
+    preset: raw.preset || '',
+    categories: [],
+    originRows: Array.isArray(raw.originRows)
+      ? raw.originRows.map(r => ({id:r.id||uid(), menu:r.menu||'', origin:r.origin||''}))
+      : d.originRows
+  };
+  if(Array.isArray(raw.categories)){
+    s.categories = raw.categories.map(c => ({
+      id: c.id || uid(), name: c.name || '', sub: c.sub || '',
+      items: Array.isArray(c.items) ? c.items.map(it => ({
+        id: it.id || uid(), name: it.name || '', en: it.en || '', price: it.price || '',
+        desc: it.desc || '', badge: it.badge || '', spice: (parseInt(it.spice,10) || 0),
+        local: !!it.local, portion: it.portion || '', soldout: !!it.soldout, allergy: it.allergy || '',
+        photo: (typeof it.photo === 'string' && it.photo.indexOf('data:image') === 0) ? it.photo : null
+      })) : []
+    }));
+  }
+  if(!s.categories.length) s.categories = d.categories;
+  if(!BUILD.themes.includes(s.theme)) s.theme = BUILD.themes[0];
+  if(!BUILD.formats.includes(s.layout)) s.layout = BUILD.formats[0];
+  return s;
+}
+
+let state;
+const ui = { fit:1, warn:false, scale:1, photoTarget:null, savedAt:null };
+
+/* ---------- DOM refs ---------- */
+const pageEl = $('#page'), stageEl = $('#stage'), stageWrap = $('#stageWrap'), stageInfo = $('#stageInfo');
+const editorEl = $('#editor'), metaFields = $('#metaFields'), themeGrid = $('#themeGrid'), themeHint = $('#themeHint');
+const catList = $('#catList'), menuCount = $('#menuCount'), fmtTabs = $('#fmtTabs');
+const secOrigin = $('#secOrigin'), originRowsEl = $('#originRows'), presetGrid = $('#presetGrid'), stdCatsEl = $('#stdCats');
+const autosaveEl = $('#autosave'), tierTag = $('#tierTag'), upBanner = $('#upBanner');
+const toastEl = $('#toast'), modalEl = $('#modal'), modalTitle = $('#modalTitle'), modalDesc = $('#modalDesc'), modalLinks = $('#modalLinks');
+const photoInput = $('#photoInput'), jsonInput = $('#jsonInput'), csvInput = $('#csvInput');
+const pageRule = $('#page-rule'), originNoteInput = $('#originNoteInput');
+
+/* ---------- helpers ---------- */
+function findCat(id){ return state.categories.find(c => c.id === id); }
+function locateItem(id){
+  for(const c of state.categories){
+    const it = c.items.find(i => i.id === id);
+    if(it) return {cat:c, item:it, idx:c.items.indexOf(it)};
+  }
+  return null;
+}
+function allItems(){ return state.categories.reduce((a,c)=>a.concat(c.items.map(it=>({cat:c, item:it}))), []); }
+function parseAllergy(s){ return String(s||'').split(/[^0-9]+/).map(x=>parseInt(x,10)).filter(n=>n>=1 && n<=19); }
+
+let toastTimer;
+function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.classList.remove('on'), 2400); }
+
+function downloadBlob(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function dateStr(){ const d = new Date(); const p = n => String(n).padStart(2,'0'); return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate()); }
+
+/* ---------- save ---------- */
+let saveTimer = null;
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(doSave, 350); }
+function doSave(){
+  const t = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    if(autosaveEl) autosaveEl.textContent = '자동 저장됨 · ' + t;
+  }catch(e){
+    try{
+      const s = JSON.parse(JSON.stringify(state));
+      s.categories.forEach(c => c.items.forEach(i => { i.photo = null; }));
+      localStorage.setItem(LS_KEY, JSON.stringify(s));
+      if(autosaveEl) autosaveEl.textContent = '자동 저장됨 (사진 제외) · JSON 백업을 권장해요';
+    }catch(_){ if(autosaveEl) autosaveEl.textContent = '자동 저장을 쓸 수 없어요 — JSON 백업을 이용해 주세요'; }
+  }
+}
+
+/* ---------- editor render ---------- */
+function renderMeta(){
+  metaFields.innerHTML = META_FIELDS.map(f => `
+    <label class="fld ${f.wide ? 'wide' : ''}"><span>${f.label}</span>
+      <input type="text" data-meta="${f.key}" value="${escAttr(state.meta[f.key]||'')}" placeholder="${escAttr(f.ph||'')}">
+    </label>`).join('');
+}
+
+function renderPresets(){
+  presetGrid.innerHTML = PRESETS.map(p => `
+    <button type="button" class="preset-btn" data-preset="${p.id}">
+      <span class="pw"><i style="background:${p.sw[0]}"></i><i style="background:${p.sw[1]}"></i><i style="background:${p.sw[2]}"></i></span>
+      <span><b>${p.label}</b><small>${p.desc}</small></span>
+    </button>`).join('');
+}
+
+function renderStdCats(){
+  stdCatsEl.innerHTML = '<span class="hint" style="width:100%">빠른 카테고리 추가</span>' + STD_CATS.map(([n,s]) =>
+    `<button type="button" class="qchip" data-action="cat-add-std" data-name="${escAttr(n)}" data-sub="${escAttr(s)}">+ ${esc(n)}</button>`).join('');
+}
+
+function renderThemes(){
+  const showLocks = BUILD.tier === 'FREE';
+  const list = showLocks ? THEMES : THEMES.filter(t => BUILD.themes.includes(t.id));
+  themeGrid.innerHTML = list.map(t => {
+    const locked = !BUILD.themes.includes(t.id);
+    return `<button type="button" class="theme-btn ${state.theme===t.id?'active':''} ${locked?'locked':''}" data-theme="${t.id}" title="${escAttr(t.name)}">
+      <span class="sw"><i style="background:${t.sw[0]}"></i><i style="background:${t.sw[1]}"></i><i style="background:${t.sw[2]}"></i></span>
+      <span class="tname">${t.name}</span>${locked?'<span class="pro">PRO</span>':''}
+    </button>`;
+  }).join('');
+  themeHint.textContent = showLocks ? '무료 2종 · 풀패키지 6종' : BUILD.themes.length + '종';
+}
+
+function renderTabs(){
+  const showLocks = BUILD.tier === 'FREE';
+  fmtTabs.innerHTML = FORMAT_ORDER.map(id => {
+    const F = FORMATS[id];
+    const locked = !BUILD.formats.includes(id);
+    if(locked && !showLocks) return '';
+    return `<button type="button" class="ftab ${F.kind==='origin'?'origin':''} ${state.layout===id?'active':''} ${locked?'locked':''}" data-fmt="${id}">
+      <b>${F.tab}</b><span>${F.sub}</span>${locked?'<em class="pro">PRO</em>':''}
+    </button>`;
+  }).join('');
+}
+
+function renderItemEditor(cat, it, ii){
+  const badgesOn = !!BUILD.badges, photosOn = !!BUILD.photos;
+  return `<div class="item-edit" data-item="${it.id}">
+    <div class="ie-top">
+      <span class="ie-idx">${ii+1}</span>
+      <input type="text" class="ie-name" data-ifield="name" value="${escAttr(it.name)}" placeholder="메뉴명 (예: 김치찌개)">
+      <input type="text" class="ie-price" data-ifield="price" value="${escAttr(it.price)}" placeholder="가격">
+    </div>
+    <div class="ie-row">
+      <input type="text" data-ifield="en" value="${escAttr(it.en||'')}" placeholder="영문·서브명 (선택)">
+      ${badgesOn ? `
+        <select data-ifield="badge" title="배지">
+          ${[['','배지 없음'],['BEST','BEST'],['대표','대표'],['신메뉴','신메뉴']].map(([v,l])=>`<option value="${v}" ${it.badge===v?'selected':''}>${l}</option>`).join('')}
+        </select>
+        <select data-ifield="spice" title="매운맛 단계">
+          ${[['0','맵기 없음'],['1','매운맛 1단계'],['2','매운맛 2단계'],['3','매운맛 3단계']].map(([v,l])=>`<option value="${v}" ${String(parseInt(it.spice,10)||0)===v?'selected':''}>${l}</option>`).join('')}
+        </select>` : ''}
+    </div>
+    <div class="ie-row">
+      <input type="text" data-ifield="desc" value="${escAttr(it.desc||'')}" placeholder="설명 (예: 묵은지와 돼지고기를 푹 끓인 국물)">
+      <input type="text" class="ie-alg" data-ifield="allergy" value="${escAttr(it.allergy||'')}" placeholder="알레르기 번호" title="알레르기 번호 (1 난류, 2 우유, 3 메밀, 4 땅콩, 5 대두, 6 밀, 7 고등어, 8 게, 9 새우, 10 돼지고기, 11 복숭아, 12 토마토, 13 아황산류, 14 호두, 15 닭고기, 16 쇠고기, 17 오징어, 18 조개류, 19 잣)">
+    </div>
+    <div class="ie-foot">
+      ${badgesOn ? `
+        <label class="chk" title="국내산 배지 표시"><input type="checkbox" data-ifield="local" ${it.local?'checked':''}>국내산</label>
+        <select data-ifield="portion" title="인분 표시" style="flex:0 0 86px;padding:4px 4px;font-size:10.5px">
+          ${[['','인분 표시'],['1인분','1인분'],['2인분','2인분'],['3~4인분','3~4인분']].map(([v,l])=>`<option value="${v}" ${it.portion===v?'selected':''}>${l}</option>`).join('')}
+        </select>
+        <label class="chk" title="품절 표시"><input type="checkbox" data-ifield="soldout" ${it.soldout?'checked':''}>품절</label>` : ''}
+      ${photosOn ? (it.photo
+        ? `<button type="button" class="btn tiny" data-action="photo-pick" data-item="${it.id}">사진 변경</button><button type="button" class="btn tiny danger" data-action="photo-clear" data-item="${it.id}">사진 삭제</button><img class="ie-thumb" src="${it.photo}" alt="">`
+        : `<button type="button" class="btn tiny" data-action="photo-pick" data-item="${it.id}">+ 사진 넣기</button>`) : ''}
+      <span class="sp"></span>
+      <button type="button" class="btn tiny" data-action="item-up" data-item="${it.id}" ${ii===0?'disabled':''}>위</button>
+      <button type="button" class="btn tiny" data-action="item-down" data-item="${it.id}" ${ii===cat.items.length-1?'disabled':''}>아래</button>
+      <button type="button" class="btn tiny" data-action="item-dup" data-item="${it.id}">복제</button>
+      <button type="button" class="btn tiny danger" data-action="item-del" data-item="${it.id}">삭제</button>
+    </div>
+  </div>`;
+}
+
+function renderCats(){
+  const cats = state.categories;
+  const nItems = cats.reduce((s,c)=>s+c.items.length, 0);
+  menuCount.textContent = cats.length + '개 카테고리 · ' + nItems + '개 메뉴';
+  catList.innerHTML = cats.map((cat, ci) => `
+    <div class="cat-block" data-cat="${cat.id}">
+      <div class="cat-head">
+        <input type="text" class="cat-name" data-catfield="name" data-cat="${cat.id}" value="${escAttr(cat.name)}" placeholder="카테고리 (예: 메인 식사)">
+        <input type="text" class="cat-sub" data-catfield="sub" data-cat="${cat.id}" value="${escAttr(cat.sub||'')}" placeholder="한 줄 소개">
+        <div class="cat-btns">
+          <button type="button" class="icon-btn" data-action="cat-up" data-cat="${cat.id}" title="카테고리 위로" ${ci===0?'disabled':''}>위</button>
+          <button type="button" class="icon-btn" data-action="cat-down" data-cat="${cat.id}" title="카테고리 아래로" ${ci===cats.length-1?'disabled':''}>아래</button>
+          <button type="button" class="icon-btn danger" data-action="cat-del" data-cat="${cat.id}" title="카테고리 삭제">삭제</button>
+        </div>
+      </div>
+      <div class="items-edit">
+        ${cat.items.map((it, ii) => renderItemEditor(cat, it, ii)).join('') || '<div class="empty-msg">메뉴가 없어요. 아래 “+ 메뉴 추가”를 눌러 주세요.</div>'}
+      </div>
+      <button type="button" class="btn ghost sm add-item" data-action="item-add" data-cat="${cat.id}">+ 메뉴 추가</button>
+    </div>`).join('');
+}
+
+function renderOriginRows(){
+  if(originNoteInput) originNoteInput.value = state.meta.originNote || '';
+  if(!originRowsEl) return;
+  originRowsEl.innerHTML = (state.originRows || []).map(r => `
+    <div class="orow" data-orow="${r.id}">
+      <input type="text" data-ofield="menu" value="${escAttr(r.menu||'')}" placeholder="음식명 (예: 김치찌개)">
+      <input type="text" data-ofield="origin" value="${escAttr(r.origin||'')}" placeholder="원산지 (예: 배추김치(배추: 국내산) · 돼지고기: 국내산)">
+      <button type="button" class="btn tiny danger" data-action="origin-del" data-orow="${r.id}">삭제</button>
+    </div>`).join('');
+}
+
+/* ---------- page render ---------- */
+function renderHead(){
+  const m = state.meta;
+  const metas = [];
+  if(m.hours) metas.push(['영업시간', m.hours]);
+  if(m.phone) metas.push(['TEL', m.phone]);
+  if(m.instagram) metas.push(['INSTAGRAM', m.instagram]);
+  if(m.address) metas.push(['ADDR', m.address]);
+  return `<header class="head">
+    ${m.sub ? `<div class="kick">${esc(m.sub)}</div>` : ''}
+    <h1 class="store">${esc(m.storeName || '매장 이름')}</h1>
+    ${m.slogan ? `<div class="slogan">${esc(m.slogan)}</div>` : ''}
+    ${metas.length ? `<div class="meta">${metas.map(([k,v]) => `<span class="mi"><b>${esc(k)}</b>${esc(v)}</span>`).join('')}</div>` : ''}
+    <span class="head-rule"></span>
+  </header>`;
+}
+
+function renderBadges(it){
+  if(!BUILD.badges) return '';
+  const out = [];
+  if(it.badge === 'BEST') out.push('<span class="bg best">BEST</span>');
+  else if(it.badge === '대표') out.push('<span class="bg rep">대표</span>');
+  else if(it.badge === '신메뉴') out.push('<span class="bg new">신메뉴</span>');
+  const sp = parseInt(it.spice, 10) || 0;
+  if(sp >= 1 && sp <= 3) out.push('<span class="bg spicy s' + sp + '">매운맛 ' + sp + '단계</span>');
+  if(it.local) out.push('<span class="bg local">국내산</span>');
+  if(it.portion) out.push('<span class="bg portion">' + esc(it.portion) + '</span>');
+  if(it.soldout) out.push('<span class="bg soldout">품절</span>');
+  return out.join('');
+}
+
+function renderBlock(block){
+  const cat = block.cat;
+  const items = block.items.map(it => {
+    const tags = renderBadges(it);
+    const sub = [];
+    if(tags) sub.push(tags);
+    if(it.desc) sub.push(`<span class="idesc">${esc(it.desc)}</span>`);
+    const cls = (BUILD.badges && it.soldout) ? 'item soldout' : 'item';
+    return `<li class="${cls}">
+      ${it.photo ? `<div class="thumb"><img src="${it.photo}" alt=""></div>` : ''}
+      <div class="itxt">
+        <div class="irow">
+          <span class="nm">${esc(it.name || '메뉴')}</span>
+          <span class="lead"></span>
+          <span class="pr">${priceHtml(it.price)}</span>
+        </div>
+        ${it.en ? `<div class="ien">${esc(it.en)}</div>` : ''}
+        ${sub.length ? `<div class="isub">${sub.join('')}</div>` : ''}
+      </div>
+    </li>`;
+  }).join('');
+  return `<section class="cat ${block.cont ? 'cont' : ''}">
+    <h2 class="cat-h"><span class="cat-n">${esc(cat.name || 'MENU')}</span>${cat.sub ? `<span class="cat-s">${esc(cat.sub)}</span>` : ''}</h2>
+    <ul class="items">${items}</ul>
+  </section>`;
+}
+
+function planColumns(cats){
+  const F = FORMATS[state.layout];
+  const active = cats.filter(c => c.items && c.items.length);
+  if(!active.length) return [[]];
+  const N = active.reduce((s,c) => s + c.items.length, 0);
+  let cols = Math.ceil(N / (F.percol || 8));
+  cols = Math.max(1, Math.min(F.maxcols || 1, cols));
+  cols = Math.min(cols, active.length);
+  const chunk = Math.max(4, Math.ceil(N / Math.max(cols,1)) + 2);
+  const blocks = [];
+  active.forEach(c => {
+    if(cols > 1 && c.items.length > chunk){
+      for(let i = 0; i < c.items.length; i += chunk){
+        blocks.push({cat:c, items:c.items.slice(i, i + chunk), cont:i > 0});
+      }
+    } else blocks.push({cat:c, items:c.items, cont:false});
+  });
+  cols = Math.max(1, Math.min(cols, blocks.length));
+  if(cols === 1) return [blocks];
+  const w = blocks.map(b => b.items.length + (b.cont ? 0.7 : 1.5));
+  const pre = [0]; w.forEach(x => pre.push(pre[pre.length-1] + x));
+  const total = pre[pre.length-1], target = total / cols;
+  const memo = new Map();
+  function go(i, k){
+    if(k === 1) return {cost: Math.pow(pre[blocks.length] - pre[i] - target, 2), splits: []};
+    if(blocks.length - i < k) return {cost: Infinity, splits: []};
+    const key = i + '_' + k;
+    if(memo.has(key)) return memo.get(key);
+    let best = {cost: Infinity, splits: []};
+    for(let j = i + 1; j <= blocks.length - (k - 1); j++){
+      const c = Math.pow(pre[j] - pre[i] - target, 2);
+      const r = go(j, k - 1);
+      if(c + r.cost < best.cost) best = {cost: c + r.cost, splits: [j].concat(r.splits)};
+    }
+    memo.set(key, best);
+    return best;
+  }
+  const res = go(0, cols);
+  const out = []; let st = 0;
+  res.splits.concat([blocks.length]).forEach(j => { out.push(blocks.slice(st, j)); st = j; });
+  return out;
+}
+
+function renderMenu(){
+  const m = state.meta;
+  const cols = planColumns(state.categories);
+  const nItems = state.categories.reduce((s,c) => s + c.items.length, 0);
+  let body;
+  if(!nItems){
+    body = `<div class="m-body" style="--cols:1"><div class="empty">왼쪽 편집 패널에서 메뉴를 추가하면 여기에 바로 나타납니다.</div></div>`;
+  }else{
+    body = `<div class="m-body" style="--cols:${cols.length}">` + cols.map(col => `<div class="m-col">` + col.map(renderBlock).join('') + `</div>`).join('') + `</div>`;
+  }
+  const isInsta = state.layout === 'insta';
+  const footRight = isInsta
+    ? (m.instagram ? `<span class="fhandle">${esc(m.instagram)}</span>` : '')
+    : (m.address ? `<span class="faddr">${esc(m.address)}</span>` : '');
+  const foot = `<footer class="foot"><span class="fnote">${esc(m.notice || '')}</span>${footRight}</footer>`;
+  const wm = BUILD.watermark ? `<div class="wm">무료 버전 · 식당·주점 메뉴판 자동 생성기</div>` : '';
+  return `<div class="deco"></div><div class="inner">${renderHead()}${body}${foot}${wm}</div>`;
+}
+
+function renderOrigin(){
+  const m = state.meta;
+  const rows = (state.originRows || []).filter(r => (r.menu || '').trim() || (r.origin || '').trim());
+  const list = rows.length
+    ? rows.map(r => `<li class="o-row"><div class="o-menu">${esc(r.menu || '')}</div><div class="o-origin">${esc(r.origin || '')}</div></li>`).join('')
+    : '<li class="o-empty">왼쪽 ‘원산지 표시’에서 음식명과 원산지를 추가하면 여기에 표시판이 만들어집니다.</li>';
+  return `<div class="inner"><div class="o-wrap">
+    <div class="o-head">
+      <div class="o-law">농수산물의 원산지 표시 등에 관한 법률 시행규칙 [별표 4] · 음식점 원산지 표시</div>
+      <h1 class="o-title">원산지 표시판</h1>
+      <div class="o-store">${esc(m.storeName || '업소명')}${m.address ? ' · ' + esc(m.address) : ''}</div>
+    </div>
+    <div class="o-th"><span>음식명</span><span>원산지</span></div>
+    <ul class="o-rows">${list}</ul>
+    <div class="o-foot">위 업소에서 제공하는 음식의 원산지를 위와 같이 표시합니다.${m.originNote ? '<br><span>' + esc(m.originNote) + '</span>' : ''}</div>
+  </div></div>`;
+}
+
+let pageRaf = null;
+function schedulePage(){
+  if(pageRaf) return;
+  pageRaf = requestAnimationFrame(() => { pageRaf = null; renderPage(); });
+}
+
+function renderPage(){
+  const F = FORMATS[state.layout];
+  pageEl.className = 'page fmt-' + state.layout + ' theme-' + state.theme;
+  if(isOriginLayout(state.layout)) pageEl.innerHTML = renderOrigin();
+  else pageEl.innerHTML = renderMenu();
+  pageRule.textContent = `@page{size:${F.mm[0]}mm ${F.mm[1]}mm;margin:0}`;
+  fitPage();
+  updateStageInfo();
+}
+
+function overflowNow(inner){
+  const targets = [inner, pageEl.querySelector('.m-body'), pageEl.querySelector('.o-wrap'), pageEl.querySelector('.o-rows')];
+  if(targets.some(el => el && el.scrollHeight > el.clientHeight + 2)) return true;
+  return $$('.o-row', pageEl).some(r => {
+    if(r.scrollHeight > r.clientHeight + 1) return true;
+    const cs = getComputedStyle(r);
+    const avail = r.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
+    return $$('.o-menu, .o-origin', r).some(k => k.scrollHeight > avail + 1 || k.offsetHeight > avail + 1);
+  });
+}
+
+function fitPage(){
+  const inner = pageEl.querySelector('.inner');
+  if(!inner) return;
+  const origin = isOriginLayout(state.layout);
+  pageEl.style.setProperty('--u', '1');
+  ui.fit = 1; ui.warn = false;
+  if(origin){
+    if(overflowNow(inner)){
+      let v = 1, ok = false;
+      while(v > 0.55){
+        v = Math.round((v - 0.03) * 100) / 100;
+        pageEl.style.setProperty('--u', String(v));
+        if(!overflowNow(inner)){ ok = true; break; }
+      }
+      if(ok) ui.fit = v;
+      else { ui.fit = 0.53; ui.warn = true; pageEl.style.setProperty('--u', '0.53'); }
+    }else{
+      let v = 1;
+      while(v < 1.36){
+        const t = Math.round((v + 0.03) * 100) / 100;
+        pageEl.style.setProperty('--u', String(t));
+        if(overflowNow(inner)) break;
+        v = t;
+      }
+      ui.fit = v;
+      pageEl.style.setProperty('--u', String(v));
+    }
+    return;
+  }
+  if(overflowNow(inner)){
+    let v = 1, ok = false;
+    while(v > 0.64){
+      v = Math.round((v - 0.02) * 100) / 100;
+      pageEl.style.setProperty('--u', String(v));
+      if(!overflowNow(inner)){ ok = true; break; }
+    }
+    if(ok){ ui.fit = v; }
+    else { ui.fit = 0.62; ui.warn = true; pageEl.style.setProperty('--u', '0.62'); }
+  }else{
+    let v = 1;
+    while(v < 1.08){
+      const t = Math.round((v + 0.03) * 100) / 100;
+      pageEl.style.setProperty('--u', String(t));
+      if(overflowNow(inner)) break;
+      v = t;
+    }
+    ui.fit = v;
+    pageEl.style.setProperty('--u', String(v));
+  }
+}
+
+function updateStageInfo(){
+  if(!state) return;
+  const F = FORMATS[state.layout];
+  const pw = Math.round(F.w * F.scale), ph = Math.round(F.h * F.scale);
+  const sizeTxt = F.paper
+    ? `인쇄 ${F.mm[0]}×${F.mm[1]}mm · PNG ${pw}×${ph}px`
+    : `화면·업로드용 ${F.w}×${F.h}px · PNG ${pw}×${ph}px`;
+  let html = `<span><b>${F.tab}</b> ${F.sub} · ${sizeTxt} · 자동 맞춤 <b>${Math.round(ui.fit*100)}%</b></span>`;
+  if(ui.warn) html += `<span class="warn">내용이 넘쳐요 — 항목을 줄이거나 더 큰 규격을 골라 보세요</span>`;
+  else if(F.kind === 'origin') html += `<span class="ok">벽면 법정 규격(29×42cm)은 A3 · 배율 141%로 확대 인쇄 · 인쇄 창에서 ‘여백 없음 · 배경 그래픽’</span>`;
+  else if(F.paper) html += `<span class="ok">인쇄 창에서 ‘여백 없음 · 배경 그래픽’을 켜 주세요</span>`;
+  else html += `<span class="ok">‘PNG 저장’으로 이미지 파일로 바로 저장돼요</span>`;
+  stageInfo.innerHTML = html;
+}
+
+function fitStage(){
+  if(!state) return;
+  const F = FORMATS[state.layout];
+  const availW = Math.max(200, stageWrap.clientWidth - 48);
+  const availH = Math.max(220, window.innerHeight - 236);
+  const s = Math.max(0.2, Math.min(availW / F.w, availH / F.h, 1.3));
+  ui.scale = s;
+  stageEl.style.width = Math.round(F.w * s) + 'px';
+  stageEl.style.height = Math.round(F.h * s) + 'px';
+  pageEl.style.transformOrigin = 'top left';
+  pageEl.style.transform = 'scale(' + s + ')';
+}
+
+/* ---------- modal / upgrade ---------- */
+function renderModalLinks(){
+  const links = BUILD.links || {};
+  const defs = [['ctee','크티에서 보기'], ['kmong','크몽에서 보기'], ['payhip','Payhip에서 보기']];
+  const html = defs.filter(([k]) => links[k]).map(([k,l]) => `<a class="btn primary" href="${escAttr(links[k])}" target="_blank" rel="noopener">${l}</a>`).join('');
+  modalLinks.innerHTML = html || `<span class="mnote">판매처 링크는 판매 페이지에서 확인해 주세요.</span>`;
+}
+function openUpgradeModal(feature){
+  modalTitle.textContent = '풀패키지에서 사용할 수 있어요';
+  modalDesc.textContent = feature ? `‘${feature}’ 기능은 풀패키지(스탠다드·디럭스·프리미엄)에 포함되어 있어요.` : '';
+  modalEl.hidden = false;
+}
+function closeModal(){ modalEl.hidden = true; }
+
+/* ---------- actions ---------- */
+function pickTheme(id){
+  if(!BUILD.themes.includes(id)){
+    const t = THEMES.find(x => x.id === id);
+    openUpgradeModal(t ? t.name + ' 테마' : '테마');
+    return;
+  }
+  state.theme = id;
+  renderThemes();
+  renderPage();
+  save();
+}
+function pickFormat(id){
+  if(!BUILD.formats.includes(id)){
+    openUpgradeModal(FORMATS[id].tab + ' 출력');
+    return;
+  }
+  state.layout = id;
+  renderTabs();
+  fitStage();
+  renderPage();
+  save();
+}
+
+function addCategory(name, sub){
+  state.categories.push({id:uid(), name:name || 'NEW MENU', sub:(sub !== undefined ? sub : '새 카테고리'), items:[mkItem('','','','')]});
+  renderCats(); renderPage(); save();
+  const blocks = $$('.cat-block', catList); const last = blocks[blocks.length-1];
+  if(last){ last.scrollIntoView({block:'center', behavior:'smooth'}); const inp = $('.cat-name', last); if(inp){ inp.focus(); inp.select(); } }
+}
+function addItem(catId){
+  const c = findCat(catId); if(!c) return;
+  const it = mkItem('','','','');
+  c.items.push(it);
+  renderCats(); renderPage(); save();
+  const el = catList.querySelector('[data-item="' + it.id + '"] [data-ifield="name"]');
+  if(el){ el.scrollIntoView({block:'center', behavior:'smooth'}); el.focus(); }
+}
+function moveInArray(arr, from, to){
+  if(to < 0 || to >= arr.length) return;
+  const [x] = arr.splice(from, 1); arr.splice(to, 0, x);
+}
+
+function loadPreset(id){
+  const fn = PRESET_FUNCS[id]; if(!fn) return;
+  state = fn();
+  if(!BUILD.themes.includes(state.theme)) state.theme = BUILD.themes[0];
+  if(!BUILD.formats.includes(state.layout)) state.layout = BUILD.formats[0];
+  renderAll(); save();
+  const p = PRESETS.find(x => x.id === id);
+  toast((p ? p.label : '예시') + ' 프리셋을 불러왔어요');
+}
+
+function renderAll(){
+  renderMeta(); renderPresets(); renderStdCats(); renderThemes(); renderTabs(); renderCats(); renderOriginRows();
+  updateTierUI(); fitStage(); renderPage();
+}
+function updateTierUI(){
+  if(BUILD.tier === 'FREE'){ tierTag.textContent = '무료 버전'; tierTag.classList.add('free'); }
+  else { tierTag.textContent = BUILD.tier; tierTag.classList.remove('free'); }
+  upBanner.hidden = BUILD.tier !== 'FREE';
+  renderModalLinks();
+}
+
+async function doPNG(){
+  const btn = document.querySelector('[data-action="png"]');
+  if(btn && btn.disabled) return;
+  const old = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'PNG 만드는 중…'; }
+  try{
+    const F = FORMATS[state.layout];
+    const canvas = await pageToCanvas(F);
+    const blob = await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('toBlob 실패')), 'image/png'));
+    const name = ((state.meta.storeName || '매장').replace(/\s+/g,'-') + '-' + F.file + '.png').replace(/[\\/:*?"<>|]/g,'');
+    downloadBlob(blob, name);
+    toast('PNG 저장 완료 (' + canvas.width + '×' + canvas.height + 'px)');
+  }catch(err){
+    console.error(err);
+    toast('PNG 저장에 실패했어요 — 인쇄 → PDF 저장을 이용해 주세요');
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+async function pageToCanvas(F){
+  const clone = pageEl.cloneNode(true);
+  clone.style.transform = 'none';
+  clone.style.width = F.w + 'px';
+  clone.style.height = F.h + 'px';
+  const css = document.getElementById('app-css').textContent;
+  const XHTML = 'http://www.w3.org/1999/xhtml';
+  const holder = document.createElementNS(XHTML, 'div');
+  holder.setAttribute('style', 'width:' + F.w + 'px;height:' + F.h + 'px;');
+  const st = document.createElementNS(XHTML, 'style');
+  st.textContent = css;
+  holder.appendChild(st);
+  holder.appendChild(clone);
+  const xml = new XMLSerializer().serializeToString(holder);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + F.w + '" height="' + F.h + '" viewBox="0 0 ' + F.w + ' ' + F.h + '"><foreignObject x="0" y="0" width="' + F.w + '" height="' + F.h + '">' + xml + '</foreignObject></svg>';
+  const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const img = await new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('SVG 렌더 실패'));
+    im.src = dataUrl;
+  });
+  const cw = Math.round(F.w * F.scale), ch = Math.round(F.h * F.scale);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  const bg = getComputedStyle(pageEl).backgroundColor;
+  ctx.fillStyle = (bg && bg !== 'rgba(0, 0, 0, 0)') ? bg : '#ffffff';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(img, 0, 0, cw, ch);
+  return c;
+}
+
+let printCtx = null;
+function preparePrint(){
+  if(printCtx) return;
+  const F = FORMATS[state.layout];
+  pageRule.textContent = `@page{size:${F.mm[0]}mm ${F.mm[1]}mm;margin:0}`;
+  printCtx = {parent: pageEl.parentNode, next: pageEl.nextSibling};
+  document.body.appendChild(pageEl);
+  pageEl.classList.add('printing');
+}
+function endPrint(){
+  if(!printCtx) return;
+  pageEl.classList.remove('printing');
+  if(printCtx.parent) printCtx.parent.insertBefore(pageEl, printCtx.next);
+  printCtx = null;
+  fitStage();
+}
+function doPrint(){
+  preparePrint();
+  setTimeout(() => { window.print(); setTimeout(endPrint, 600); }, 50);
+}
+window.__preparePrint = preparePrint;
+window.__endPrint = endPrint;
+
+function downloadJSON(){
+  downloadBlob(new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}), '식당-메뉴판-백업-' + dateStr() + '.json');
+  toast('JSON 백업 파일을 저장했어요');
+}
+
+function readPhoto(file, cb){
+  if(!file || !file.type || file.type.indexOf('image/') !== 0) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 800;
+      let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      const k = Math.min(1, max / Math.max(w, h));
+      w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      try{ cb(c.toDataURL('image/jpeg', 0.82)); }catch(e){ cb(fr.result); }
+    };
+    img.onerror = () => cb(fr.result);
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+function parseCSV(text){
+  text = String(text || '').replace(/^\uFEFF/, '');
+  const rows = []; let cur = '', row = [], q = false;
+  for(let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if(q){
+      if(ch === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    }else if(ch === '"'){ q = true; }
+    else if(ch === ','){ row.push(cur); cur = ''; }
+    else if(ch === '\n' || ch === '\r'){
+      if(ch === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); cur = '';
+      if(row.some(x => String(x).trim() !== '')) rows.push(row);
+      row = [];
+    }else cur += ch;
+  }
+  row.push(cur);
+  if(row.some(x => String(x).trim() !== '')) rows.push(row);
+  return rows;
+}
+function guessSub(name){
+  const map = {'메인 식사':'한 상 가득','분식·사이드':'간단하게 한 끼','안주·요리':'한 잔 곁들여','세트':'알뜰 세트','주류·음료':'시원하게','김밥·분식':'주문 즉시 싸드려요','사이드':'튀김·만두·순대','대표 안주':'한 상 든든하게','사이드·요리':'한 잔 더 생각나게'};
+  return map[String(name||'').trim()] || '';
+}
+function truthy(v){
+  const t = String(v||'').trim().toUpperCase();
+  return t === '1' || t === 'Y' || t === 'YES' || t === 'TRUE' || t === 'O' || t === '국내산' || t === '품절';
+}
+function applyCSV(text){
+  const rows = parseCSV(text);
+  if(!rows.length) throw new Error('빈 파일이에요');
+  let start = 0;
+  const h = rows[0].map(x => String(x).trim());
+  if(/카테고리|category/i.test(h[0] || '') || /메뉴명|menu/i.test(h[1] || '')) start = 1;
+  const cats = [], map = new Map();
+  for(let i = start; i < rows.length; i++){
+    const r = rows[i];
+    if(!r) continue;
+    const cname = String(r[0] || '').trim() || '메뉴';
+    const nm = String(r[1] || '').trim();
+    if(!nm && !String(r[0]||'').trim()) continue;
+    let c = map.get(cname);
+    if(!c){ c = {id:uid(), name:cname, sub:guessSub(cname), items:[]}; map.set(cname, c); cats.push(c); }
+    const badgeRaw = String(r[5]||'').trim();
+    const badge = (badgeRaw === 'BEST' || badgeRaw === '대표' || badgeRaw === '신메뉴') ? badgeRaw : '';
+    const spice = Math.max(0, Math.min(3, parseInt(String(r[6]||'0').replace(/[^0-9]/g,''), 10) || 0));
+    const portionRaw = String(r[8]||'').trim();
+    const portion = ['1인분','2인분','3~4인분'].includes(portionRaw) ? portionRaw : '';
+    c.items.push({
+      id:uid(), name:nm || '메뉴', en:String(r[2]||'').trim(), price:String(r[3]||'').trim(),
+      desc:String(r[4]||'').trim(), badge:badge, spice:spice, local:truthy(r[7]), portion:portion,
+      soldout:truthy(r[9]), allergy:String(r[10]||'').trim(), photo:null
+    });
+  }
+  if(!cats.length) throw new Error('메뉴 행이 없어요');
+  state.categories = cats;
+  renderCats(); renderPage(); save();
+  toast('CSV에서 ' + cats.length + '개 카테고리 · ' + cats.reduce((s,c)=>s+c.items.length,0) + '개 메뉴를 불러왔어요');
+}
+
+function handleAction(action, el){
+  switch(action){
+    case 'print': doPrint(); break;
+    case 'png': doPNG(); break;
+    case 'json-save': downloadJSON(); break;
+    case 'json-load': jsonInput.click(); break;
+    case 'import-csv': csvInput.click(); break;
+    case 'sample-csv': downloadBlob(new Blob(['\uFEFF' + SAMPLE_CSV], {type:'text/csv;charset=utf-8'}), '식당-메뉴-예시.csv'); break;
+    case 'upgrade': openUpgradeModal(''); break;
+    case 'modal-close': closeModal(); break;
+    case 'cat-add': addCategory('NEW MENU', '새 카테고리'); break;
+    case 'cat-add-std': addCategory(el.dataset.name, el.dataset.sub); break;
+    case 'cat-up': { const c = findCat(el.dataset.cat); const i = state.categories.indexOf(c); moveInArray(state.categories, i, i-1); renderCats(); renderPage(); save(); break; }
+    case 'cat-down': { const c = findCat(el.dataset.cat); const i = state.categories.indexOf(c); moveInArray(state.categories, i, i+1); renderCats(); renderPage(); save(); break; }
+    case 'cat-del': { const c = findCat(el.dataset.cat); if(!c) break; const n = c.items.length; if(!confirm('‘' + (c.name||'카테고리') + '’ 카테고리와 메뉴 ' + n + '개를 삭제할까요?')) break; state.categories = state.categories.filter(x => x.id !== c.id); if(!state.categories.length) state.categories = [{id:uid(), name:'MENU', sub:'메뉴', items:[mkItem('','','','')]}]; renderCats(); renderPage(); save(); break; }
+    case 'item-add': addItem(el.dataset.cat); break;
+    case 'item-up': { const loc = locateItem(el.dataset.item); if(!loc) break; moveInArray(loc.cat.items, loc.idx, loc.idx-1); renderCats(); renderPage(); save(); break; }
+    case 'item-down': { const loc = locateItem(el.dataset.item); if(!loc) break; moveInArray(loc.cat.items, loc.idx, loc.idx+1); renderCats(); renderPage(); save(); break; }
+    case 'item-dup': { const loc = locateItem(el.dataset.item); if(!loc) break; const cp = JSON.parse(JSON.stringify(loc.item)); cp.id = uid(); cp.name = (cp.name || '메뉴') + ' 복사'; loc.cat.items.splice(loc.idx + 1, 0, cp); renderCats(); renderPage(); save(); break; }
+    case 'item-del': { const loc = locateItem(el.dataset.item); if(!loc) break; loc.cat.items.splice(loc.idx, 1); renderCats(); renderPage(); save(); break; }
+    case 'photo-pick': ui.photoTarget = el.dataset.item; photoInput.click(); break;
+    case 'photo-clear': { const loc = locateItem(el.dataset.item); if(!loc) break; loc.item.photo = null; renderCats(); renderPage(); save(); break; }
+    case 'origin-add': state.originRows = state.originRows || []; state.originRows.push({id:uid(), menu:'', origin:''}); renderOriginRows(); renderPage(); save(); break;
+    case 'origin-quick': state.originRows = state.originRows || []; state.originRows.push({id:uid(), menu:el.dataset.menu||'', origin:el.dataset.origin||''}); renderOriginRows(); renderPage(); save(); toast('원산지 항목을 추가했어요'); break;
+    case 'origin-del': { state.originRows = (state.originRows || []).filter(r => r.id !== el.dataset.orow); renderOriginRows(); renderPage(); save(); break; }
+    case 'reset-demo': if(!confirm('한식·백반집 예시로 되돌릴까요? 지금 편집한 내용은 사라져요.')) break; loadPreset('korean'); break;
+    case 'clear-all': if(!confirm('메뉴와 매장 정보를 모두 비울까요?')) break; { const d = demoState(); d.meta = {storeName:'', sub:'', slogan:'', hours:'', phone:'', instagram:'', address:'', notice:'', originNote:ORIGIN_NOTE}; d.categories = [{id:uid(), name:'메뉴', sub:'', items:[mkItem('','','','')]}]; d.originRows = []; d.preset = ''; state = d; state.theme = BUILD.themes[0]; state.layout = BUILD.formats[0]; renderAll(); save(); toast('비웠어요 — 빈 화면에서 새로 시작하세요'); break; }
+  }
+}
+
+/* ---------- bind ---------- */
+function handlePresetClick(id){
+  if(!PRESET_FUNCS[id]) return;
+  if(state.preset === id) return;
+  if(!confirm('‘' + (PRESETS.find(p=>p.id===id)||{}).label + '’ 프리셋으로 바꿀까요? 지금 편집한 내용은 사라져요.')) return;
+  loadPreset(id);
+}
+
+function bind(){
+  editorEl.addEventListener('input', e => {
+    const t = e.target;
+    if(!t || !t.dataset) return;
+    if(t.type === 'checkbox') return;
+    if(t.dataset.meta !== undefined && t.dataset.meta){ state.meta[t.dataset.meta] = t.value; schedulePage(); save(); return; }
+    if(t.dataset.catfield){ const c = findCat(t.dataset.cat); if(c){ c[t.dataset.catfield] = t.value; schedulePage(); save(); } return; }
+    if(t.dataset.ifield){ const host = t.closest('[data-item]'); const iid = t.dataset.item || (host && host.dataset.item); const loc = iid ? locateItem(iid) : null; if(loc){ loc.item[t.dataset.ifield] = t.value; schedulePage(); save(); } return; }
+    if(t.dataset.ofield){ const host = t.closest('[data-orow]'); const rid = t.dataset.orow || (host && host.dataset.orow); const r = (state.originRows||[]).find(x => x.id === rid); if(r){ r[t.dataset.ofield] = t.value; schedulePage(); save(); } return; }
+  });
+  editorEl.addEventListener('change', e => {
+    const t = e.target;
+    if(!t || !t.dataset) return;
+    if(t.type === 'checkbox' && t.dataset.ifield){
+      const host = t.closest('[data-item]');
+      const iid = t.dataset.item || (host && host.dataset.item);
+      const loc = iid ? locateItem(iid) : null;
+      if(loc){ loc.item[t.dataset.ifield] = t.checked; schedulePage(); save(); }
+      return;
+    }
+    if(t.tagName === 'SELECT' && t.dataset.ifield){
+      const host = t.closest('[data-item]');
+      const iid = t.dataset.item || (host && host.dataset.item);
+      const loc = iid ? locateItem(iid) : null;
+      if(loc){
+        loc.item[t.dataset.ifield] = (t.dataset.ifield === 'spice') ? (parseInt(t.value,10)||0) : t.value;
+        schedulePage(); save();
+      }
+    }
+  });
+
+  document.addEventListener('click', e => {
+    const act = e.target.closest('[data-action]');
+    if(act){ handleAction(act.dataset.action, act); return; }
+    const th = e.target.closest('.theme-btn');
+    if(th){ pickTheme(th.dataset.theme); return; }
+    const tab = e.target.closest('.ftab');
+    if(tab){ pickFormat(tab.dataset.fmt); return; }
+    const pb = e.target.closest('.preset-btn');
+    if(pb){ handlePresetClick(pb.dataset.preset); return; }
+    if(e.target === modalEl) closeModal();
+  });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !modalEl.hidden) closeModal(); });
+
+  photoInput.addEventListener('change', () => {
+    const f = photoInput.files && photoInput.files[0];
+    const target = ui.photoTarget;
+    photoInput.value = '';
+    if(!f || !target) return;
+    readPhoto(f, data => {
+      const loc = locateItem(target);
+      if(!loc) return;
+      loc.item.photo = data;
+      renderCats(); renderPage(); save();
+      toast('사진을 넣었어요');
+    });
+  });
+  jsonInput.addEventListener('change', () => {
+    const f = jsonInput.files && jsonInput.files[0];
+    jsonInput.value = '';
+    if(!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try{
+        const raw = JSON.parse(String(fr.result));
+        state = normalizeState(raw);
+        renderAll(); save();
+        toast('JSON 백업을 불러왔어요');
+      }catch(err){ toast('JSON 파일을 읽지 못했어요'); }
+    };
+    fr.readAsText(f, 'utf-8');
+  });
+  csvInput.addEventListener('change', () => {
+    const f = csvInput.files && csvInput.files[0];
+    csvInput.value = '';
+    if(!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try{ applyCSV(String(fr.result)); }catch(err){ toast('CSV를 읽지 못했어요: ' + err.message); }
+    };
+    fr.readAsText(f, 'utf-8');
+  });
+
+  window.addEventListener('resize', () => { fitStage(); });
+}
+
+/* ---------- init ---------- */
+function init(){
+  let saved = null;
+  try{ saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); }catch(e){}
+  state = normalizeState(saved || demoState());
+  bind();
+  renderAll();
+  if(saved && autosaveEl) autosaveEl.textContent = '이전에 편집하던 내용을 불러왔어요';
+}
+init();
+</script>
+</body>
+</html>
